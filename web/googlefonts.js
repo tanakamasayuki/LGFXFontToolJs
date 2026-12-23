@@ -172,10 +172,21 @@ function assertStyle(family, weight, italic) {
 let loadCount = 0;
 
 /**
+ * The faces behind each `loaded` set, by url, so that a continued load can put
+ * them back in order.
+ * @type {WeakMap<Set<string>, Map<string, FontFace>>}
+ */
+const facesOf = new WeakMap();
+
+/**
  * Loads a Google Fonts family into the document, fetching only the subsets that
  * cover the requested code points (a CJK family is split into around a hundred
  * subsets, and pulling all of them for the 20 characters of a clock face would be
  * wrong).
+ *
+ * One character can be in several subsets with slightly different outlines, and the
+ * face registered last draws it. Registration therefore follows the stylesheet, not
+ * the order downloads finish in, so that the same input gives the same glyphs.
  *
  * FontFace keeps the unicode-range, so the canvas resolves the right subset for
  * each code point.
@@ -211,16 +222,32 @@ export async function loadGoogleFont(family, codepoints, { weight = 400, italic 
   const loaded = into?.loaded ?? new Set();
   const fresh = wanted.filter((f) => !loaded.has(f.url));
 
-  await Promise.all(
+  const faces = facesOf.get(loaded) ?? new Map();
+  facesOf.set(loaded, faces);
+
+  const ready = await Promise.all(
     fresh.map(async (f) => {
       const desc = f.ranges
         ? { unicodeRange: f.ranges.map(([lo, hi]) => `U+${lo.toString(16)}-${hi.toString(16)}`).join(', ') }
         : {};
       const face = new FontFace(local, `url(${f.url})`, desc);
       await face.load();
-      document.fonts.add(face);
-      loaded.add(f.url);
+      return { url: f.url, face };
     }),
   );
+  for (const { url, face } of ready) {
+    // Another call continuing the same load may have finished first
+    if (!faces.has(url)) faces.set(url, face);
+    loaded.add(url);
+  }
+  // Without a pause in between, so no drawing sees the family half registered
+  if (ready.length > 0) {
+    const place = new Map(all.map((f, i) => [f.url, i]));
+    // A url the stylesheet no longer lists goes first, so the current ones win
+    const at = (/** @type {string} */ url) => place.get(url) ?? -1;
+    const inOrder = [...faces].sort(([a], [b]) => at(a) - at(b));
+    for (const [, face] of inOrder) document.fonts.delete(face);
+    for (const [, face] of inOrder) document.fonts.add(face);
+  }
   return { family: local, loaded, subsets: wanted.length, of: all.length };
 }

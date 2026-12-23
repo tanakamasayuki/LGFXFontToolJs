@@ -1,6 +1,8 @@
 # Changelog / 変更履歴
 
 ## Unreleased
+- (EN) **`web/googlefonts.js`: the same input now always gives the same glyphs.** Google splits a CJK family into about a hundred files, and some characters are in more than one, with slightly different outlines. `loadGoogleFont` registered the files in the order their downloads finished, so network timing decided which outline was used: Noto Sans SC at em 20 came out with a line height of 23 or 24. They are now registered in stylesheet order, including when a load is continued with `into`. The Web Generator is affected too; the CLI, which reads whole font files, is not.
+- (JA) **`web/googlefonts.js`: 同じ入力なら、いつも同じ字形になるようにした。** Google は CJK の書体を約 100 個のファイルに分けていて、一部の文字は、少しだけ形の違うものが複数のファイルに入っている。`loadGoogleFont` はダウンロードが終わった順に登録していたので、どの形になるかが通信の速さで決まっていた。em 20 の Noto Sans SC では、行の高さが 23 と 24 の間で揺れた。スタイルシートに書かれた順に登録するようにした。`into` で読み足すときも同じ。Web Generator にも影響していた。CLI は書体のファイルを丸ごと読むので関係ない。
 - (EN) **Rasterizing: a character that no installed font has is now reported as missing.** On a machine without Japanese fonts, all 86 hiragana asked of Roboto came out as its .notdef box and `missing` stayed empty. Any image equal to .notdef now counts as absent, and so does a code point outside the `unicodeRange` the face declares. Present in every earlier version.
 - (JA) **ラスタライズ: OS のどのフォントにも無い文字を missing と報告するようにした。** 日本語フォントの無い PC では、Roboto にひらがな 86 字を頼むと、すべて「無い文字の印」（.notdef の □）が字形として出力され、`missing` は空のままだった。.notdef と同じ絵なら「無い」とし、書体が宣言した `unicodeRange` の外も「無い」とする。以前のすべての版にあった不具合。
 - (EN) CI: presence detection now runs in a real Chrome, with and without a Japanese system font (`scripts/check-presence.mjs`). The answer depends on what the machine has installed, which Node tests cannot show.

@@ -62,3 +62,52 @@ test('文字を 1 つも含まない書体は NOT_COVERED になる', async () =
 test('lgfx-font-tool/googlefonts で import できる', async () => {
   assert.equal(import.meta.resolve('lgfx-font-tool/googlefonts'), import.meta.resolve('../web/googlefonts.js'));
 });
+
+test('ダウンロードの順番や読み足しによらず、スタイルシートの順に登録する', async () => {
+  const saved = { fetch: globalThis.fetch, FontFace: globalThis.FontFace, document: globalThis.document };
+  // 「A」は a と c の両方に入っている。最後に登録されたものが使われる。
+  const css = [
+    ['a', 'U+41'],
+    ['b', 'U+42'],
+    ['c', 'U+41-43'],
+  ]
+    .map(([name, range]) => `@font-face { src: url(${name}); unicode-range: ${range}; }`)
+    .join('\n');
+  /** @type {Record<string, number>} 遅いものほど大きい */
+  let delay = {};
+  /** @type {Set<{url: string}>} */
+  const fonts = new Set();
+  Object.assign(globalThis, {
+    fetch: async () => new Response(css),
+    document: { fonts },
+    FontFace: class {
+      /** @param {string} _family @param {string} src */
+      constructor(_family, src) {
+        this.url = src.slice(4, -1);
+      }
+      load() {
+        return new Promise((r) => setTimeout(r, delay[this.url]));
+      }
+    },
+  });
+  const order = () => [...fonts].map((f) => f.url).join('');
+  try {
+    for (delay of [{ a: 1, b: 10, c: 20 }, { a: 20, b: 10, c: 1 }]) {
+      fonts.clear();
+      await loadGoogleFont('Roboto', [0x41, 0x42]);
+      assert.equal(order(), 'abc');
+    }
+    fonts.clear();
+    const first = await loadGoogleFont('Roboto', [0x43]);
+    assert.equal(order(), 'c');
+    const [second] = await Promise.all([
+      loadGoogleFont('Roboto', [0x41], { into: first }),
+      loadGoogleFont('Roboto', [0x41, 0x42], { into: first }),
+    ]);
+    assert.equal(order(), 'abc', '読み足しても順番どおりで、重複しない');
+    assert.equal(second.family, first.family);
+    assert.deepEqual([...second.loaded].sort(), ['a', 'b', 'c']);
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+});
