@@ -213,3 +213,39 @@ test('pragmaOnce: false は #pragma once だけを省く', () => {
   assert.match(on, /#pragma once\n/);
   assert.equal(encodeCSource(font, { ...opts, pragmaOnce: false }), on.replace('#pragma once\n', ''));
 });
+
+test('1 バイトの欄に収まらない値はエラーにする', () => {
+  /** @type {[string, number, import('../src/model/font.js').Glyph][]} */
+  const cases = [
+    ['yOffset', -129, glyph(0x41, 8, 8, { yOffset: -129 })],
+    ['yOffset', 128, glyph(0x41, 8, 8, { yOffset: 128 })],
+    ['xOffset', -129, glyph(0x41, 8, 8, { xOffset: -129 })],
+    ['height', 256, glyph(0x41, 8, 256, { yOffset: -128 })],
+    ['width', 256, glyph(0x41, 256, 8, { xAdvance: 10 })],
+    ['xAdvance', 256, glyph(0x41, 8, 8, { xAdvance: 256 })],
+  ];
+  for (const [field, value, g] of cases) {
+    for (const maxChain of [undefined, 1]) {
+      assert.throws(
+        () => packCellFont(fontOf([g]), { maxChain }),
+        (/** @type {any} */ e) =>
+          e.code === 'ENCODE_CONSTRAINT' &&
+          e.issues.some(
+            (/** @type {any} */ i) =>
+              i.code === 'CELLFONT_FIELD_RANGE' && i.params.field === field && i.params.value === value,
+          ),
+        `${field} ${value}`,
+      );
+    }
+  }
+  const tall = createFont({ ascent: 200, descent: 56, lineHeight: 256, glyphs: new Map([[0x41, glyph(0x41, 8, 8)]]) });
+  assert.throws(() => packCellFont(tall), /yAdvance 256/);
+  // 境界値は通る
+  packCellFont(fontOf([glyph(0x41, 255, 255, { xOffset: -128, yOffset: -128 })]));
+});
+
+test('分割した後も欄の範囲を検査する', () => {
+  const font = hugeFont();
+  const gs = [...font.glyphs.values(), glyph(0x20, 8, 8, { yOffset: -140 })];
+  assert.throws(() => packCellFont(fontOf(gs)), /yOffset -140/);
+});

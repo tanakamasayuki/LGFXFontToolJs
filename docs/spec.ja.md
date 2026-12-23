@@ -400,6 +400,8 @@ font.glyphs                       //    Map なので列挙・個別差し替え
 
 `serializeFont(font)` / `deserializeFont(json)` を提供する。往復は無損失（§13.2 と同じ規準）。
 
+**一度公開した版の `serializeFont` の出力は、以後のどの版の `deserializeFont` でも読める。** この形で字形を保存するアプリがあるため。`version` を上げるときは、古い `version` の読み込みを残す。逆に、古い版のツールが新しい `version` を読めることは約束しない（`UNSUPPORTED_FEATURE` になる）。
+
 ---
 
 ## 6. デコード
@@ -656,7 +658,7 @@ await generateFont({
 
 - 実装は `FontFace` でフォントを登録し、`OffscreenCanvas` の 2D コンテキストでグリフを 1 文字ずつ描画してアルファチャネルを回収する。**opentype.js 等は使わない**（設計判断 #2）。LGFXScreenBuilder の `fontgen/rasterize.js` で実証済みの方式であり、その実装を移管・整理する。
 - フォントが当該グリフを持つかの判定（tofu 除外）もラスタライズ結果と `measureText` の突き合わせで行う（fontgen の既存手法を踏襲）。
-- 有無の判定は、しきい値を通す前の被覆値で行う。2 値化した後の形で比べると、小さいサイズの `.` が代替書体と一致して「無い」と誤判定される。書体には有るが、しきい値で 1 画素も残らなかった文字は `missing` ではなく `blank` に入り、フォントには空のグリフとして残る（補完の対象にしない）。
+- 有無の判定は、しきい値を通す前の被覆値で行う。2 値化した後の形で比べると、小さいサイズの `.` が代替書体と一致して「無い」と誤判定される。また、出力のスタイルによらず立体・400 で比べる。太字や斜体では「書体 + 代替」と「代替だけ」でブラウザの選ぶ代替書体が変わることがあり、無い文字がすべて「有る」になるため。書体には有るが、しきい値で 1 画素も残らなかった文字は `missing` ではなく `blank` に入り、フォントには空のグリフとして残る（補完の対象にしない）。
 - **補完の役割分担（決定済み）**: 生成時の補完（不足文字を別ソースで主書体と同じ `em` / 閾値のままラスタライズし、ベースライン整列で重ねて全グリフから行ボックスを再計算）は**ライブラリ機能**（`fallbacks`。何で何を埋めたかは `filled`、なお無いものは `missing`）。**すべての書体を同じ `em` で描くので、尺度は構造的に揃う**（以前は測定値を引き継ぐ必要があった）。どのソースで埋めるかの**選定と入手はアプリ責務**（Generator は FALLBACK_CHAIN を提案し、勝手には埋めない）。既存ビットマップフォント同士の補完は**ライブラリでは自動化しない** — `coverage → subset → merge` のレシピとし、ピクセルサイズの適合は利用者が判断する（使い方ガイドに記載）。
 - ブラウザ以外で呼ぶと `CapabilityError('RASTERIZER_UNAVAILABLE')`。Node 対応はラスタライザ注入インタフェースとして将来検討する（§18）。
 
@@ -811,6 +813,7 @@ esp-flashjs の方式を踏襲する。
 | npm | 単一パッケージ（実測: tarball 562KB / 展開 1.6MB）。`files` = `dist` / `src`（データ除く）/ `types` / NOTICE。**フォントデータは軽量 70 本（LGFX 内部形式 + 欧文 GFX ≒ 0.35MB）のみ同梱し、CJK 系 42MB はリモート解決**（下記）。`prepack` が build + types を走らせる |
 | フォントデータ | ローダの解決順: ①`configureFontData({baseUrl})` の指定先（自前ミラー・オフライン用）②`import.meta.url` 基準のローカル ③GitHub Pages。リポジトリのクローンと Pages 上の Web アプリは全量ローカルで完結し、npm 利用者は CJK のみ初回フェッチになる。gzip 同梱案は不採用（u8g2 は RLE 済みで 80% までしか縮まない実測による） |
 | CDN (jsDelivr 等) | `dist/lgfx-font-tool.min.js`。フォントデータは `dist/fonts/` から相対解決されるので CDN でもそのまま動く。バージョン固定を README で必須と明記 |
+| 書体一覧 | `web/googlefonts.js`（`FONTS` / `loadGoogleFont` など）。npm からは `lgfx-font-tool/googlefonts`、CDN からは `web/googlefonts.js` で読む。**どちらのパスも公開 API として変えない。** `loadGoogleFont` のエラーは `code` で見分ける: `STYLE_UNAVAILABLE`（書体にそのスタイルが無い）、`NOT_COVERED`（指定した文字を 1 つも含まない） |
 | GitHub Pages | リファレンスアプリ + examples + ドキュメント |
 | GitHub Actions | `ci.yml`（check + build）/ `pages.yml`。`release.yml` は手動実行専用の予備 |
 | npm 公開手順 | **手元から公開する（plainbind 方式。トークンをリポジトリに置かない）**: `npm login`（初回のみ）→ `npm version <ver>`（preversion で check、`VERSION`・CDN 固定版・変更履歴の版見出しを自動同期）→ `npm publish --access public`（prepack が build + types）→ `git push --follow-tags`。CI からの公開（Trusted Publishing / NPM_TOKEN）は `release.yml` の手動実行として残してある。詳細な手順は [release.ja.md](./release.ja.md) |

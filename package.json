@@ -20,6 +20,7 @@
       "types": "./types/index.d.ts",
       "default": "./dist/lgfx-font-tool.js"
     },
+    "./googlefonts": "./web/googlefonts.js",
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },

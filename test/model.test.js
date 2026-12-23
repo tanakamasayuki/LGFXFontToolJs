@@ -95,3 +95,30 @@ test('serialize: 往復で完全一致', async () => {
     assert.ok(bitmapEquals(r.bitmap, g.bitmap), `bitmap U+${cp.toString(16)}`);
   }
 });
+
+test('serialize: 版 1 の保存データを読み続けられる（仕様 §5.3）', () => {
+  // 公開済みの版が書いた形。VERSION を上げても、このデータは変えずに通すこと。
+  const saved = {
+    format: 'lgfx-font-tool/font',
+    version: 1,
+    familyName: 'Saved',
+    styleName: 'Regular',
+    ascent: 2,
+    descent: 0,
+    lineHeight: 2,
+    defaultCodepoint: null,
+    kerning: null,
+    meta: { sourceFormat: 'ttf-raster', issues: [] },
+    glyphs: [
+      { cp: 65, xOffset: 1, yOffset: -2, xAdvance: 4, width: 2, height: 2, bpp: 1, data: 'gEA=' },
+      { cp: 66, xOffset: 0, yOffset: -1, xAdvance: 3, width: 2, height: 1, bpp: 8, data: '/4A=' },
+    ],
+  };
+  const font = deserializeFont(saved);
+  assert.equal(font.familyName, 'Saved');
+  assert.equal(font.lineHeight, 2);
+  const a = font.glyphs.get(65);
+  assert.deepEqual([a?.xOffset, a?.yOffset, a?.xAdvance], [1, -2, 4]);
+  assert.deepEqual([...(a?.bitmap.data ?? [])], [0x80, 0x40]);
+  assert.deepEqual([...(font.glyphs.get(66)?.bitmap.data ?? [])], [255, 128]);
+});

@@ -284,6 +284,39 @@ function packGroup(group, yAdvance, header) {
 const fits = (f) => f.count <= 65535 && (f.glyphs === null || f.bitmap.length <= 65535);
 
 /**
+ * Reports the struct fields a chain would overflow (spec §14), once per field
+ * with the value furthest out.
+ * @param {CellFontLayout[]} chain
+ */
+function fieldIssues(chain) {
+  /** @type {Map<string, {value: number, min: number, max: number}>} */
+  const worst = new Map();
+  /** @param {string} field @param {number} value @param {number} min @param {number} max */
+  const check = (field, value, min, max) => {
+    if (value >= min && value <= max) return;
+    const seen = worst.get(field);
+    if (!seen || Math.abs(value) > Math.abs(seen.value)) worst.set(field, { value, min, max });
+  };
+  for (const f of chain) {
+    check('width', f.width, 0, 255);
+    check('height', f.height, 1, 255);
+    check('xAdvance', f.xAdvance, 0, 255);
+    check('yAdvance', f.yAdvance, 0, 255);
+    check('xOffset', f.xOffset, -128, 127);
+    check('yOffset', f.yOffset, -128, 127);
+    for (const g of f.glyphs ?? []) {
+      check('width', g.width, 0, 255);
+      check('xAdvance', g.xAdvance, 0, 255);
+    }
+  }
+  return [...worst].map(([field, params]) => ({
+    level: /** @type {const} */ ('error'),
+    code: 'CELLFONT_FIELD_RANGE',
+    params: { field, ...params },
+  }));
+}
+
+/**
  * Bitmap bytes of a set as one trimmed, variable-pitch font. Adding a glyph
  * never makes this smaller, which is what lets splitBySize binary-search it.
  * @param {Glyph[]} glyphs
@@ -401,12 +434,29 @@ export function packCellFont(font, opts = {}) {
     return { id, chain, bytes: chain.reduce((s, c) => s + c.bytes, 0) };
   };
 
-  const representable = groupings.map(build).filter((c) => c.chain.every(fits));
+  /** @param {ReturnType<typeof build>} c */
+  const isRepresentable = (c) => c.chain.every(fits) && fieldIssues(c.chain).length === 0;
+  const built = groupings.map(build);
+  const representable = built.filter(isRepresentable);
+  /** The last resort, whose field overflows explain a failure. */
+  let last = built[0];
   if (representable.length === 0 && opts.maxChain === undefined) {
     const groups = splitBySize(glyphs, yAdvance, header);
-    if (groups) representable.push(build({ id: 'size-split', groups }));
+    if (groups) {
+      last = build({ id: 'size-split', groups });
+      if (isRepresentable(last)) representable.push(last);
+    }
   }
   if (representable.length === 0) {
+    // Reported ahead of the size: a longer chain does not help here, a smaller em does.
+    const issues = fieldIssues(last.chain);
+    if (issues.length > 0) {
+      const list = issues.map(({ params: p }) => `${p.field} ${p.value} (${p.min}..${p.max})`);
+      throw new EncodeConstraintError(
+        `CellFont: too large for the format's 8-bit fields: ${list.join(', ')}`,
+        issues,
+      );
+    }
     throw new EncodeConstraintError(
       'CellFont: no candidate fits (variable-pitch bitmap over 65,535 bytes, or over 65,535 glyphs)' +
         (opts.maxChain === undefined ? '' : `; leave maxChain (${maxChain}) out to split it into a longer chain`),

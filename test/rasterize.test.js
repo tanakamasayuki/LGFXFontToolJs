@@ -25,7 +25,11 @@ class FakeContext {
   /** @param {string} ch */
   pixels(ch) {
     const family = /"([^"]+)"/.exec(this.font)?.[1] ?? '';
-    return FACES[family]?.[ch] ?? FALLBACK[ch] ?? [];
+    const own = FACES[family]?.[ch];
+    if (own) return own;
+    // 太字と斜体では、書体を並べたときだけ別の代替書体が選ばれるブラウザを真似る
+    if (family && /^(italic|[6-9]00)/.test(this.font)) return [255, 255, 255, 255];
+    return FALLBACK[ch] ?? [];
   }
   /** @param {string} ch @param {number} x @param {number} y */
   fillText(ch, x, y) {
@@ -80,4 +84,12 @@ test('書体に無い文字は、代替書体の字がしきい値に届かな�
   const { missing, blank } = await generateFont({ family: 'main', em: 16, codepoints: 'z' });
   assert.deepEqual(missing, [0x7a]);
   assert.deepEqual(blank, []);
+});
+
+test('太字と斜体でも、書体に無い文字は missing', async () => {
+  for (const style of [{ weight: 900 }, { italic: true }]) {
+    const { font, missing } = await generateFont({ family: 'main', em: 16, codepoints: '.x', style });
+    assert.deepEqual(missing, [0x78]);
+    assert.deepEqual([...font.glyphs.keys()], [0x2e]);
+  }
 });

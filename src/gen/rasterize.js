@@ -160,8 +160,14 @@ function declares(family, code) {
 /** @type {{of: number, surf: Surface | null}} */
 let altSurf = { of: -1, surf: null };
 
-/** @param {number} code @param {number} size @param {string} family @param {TtfStyle} style */
-function drawsItselfElsewhere(code, size, family, style) {
+// Presence is a property of the typeface, so it is tested upright at 400 whatever
+// style is drawn. In bold or italic a browser may pick a different system font for
+// "typeface, serif" than for "serif" alone, and every absent character would then
+// look present.
+const PRESENCE_STYLE = { weight: 400, italic: false };
+
+/** @param {number} code @param {number} size @param {string} family */
+function drawsItselfElsewhere(code, size, family) {
   if (!declares(family, code)) return false;
   const at = size * SECOND_OPINION;
   if (altSurf.of !== at) altSurf = { of: at, surf: makeSurface(at) };
@@ -170,7 +176,7 @@ function drawsItselfElsewhere(code, size, family, style) {
   /** @param {string} fallback @param {boolean} withFont @returns {Rendered} */
   const draw = (fallback, withFont) => {
     ctx.clearRect(0, 0, w, h);
-    ctx.font = withFont ? cssFont(at, family, style, fallback) : cssGeneric(at, fallback, style);
+    ctx.font = withFont ? cssFont(at, family, PRESENCE_STYLE, fallback) : cssGeneric(at, fallback, PRESENCE_STYLE);
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#fff';
     ctx.fillText(ch, originX, originY);
@@ -210,32 +216,34 @@ function rasterizeOne(surf, code, size, family, style, threshold, bpp = 1) {
   const ch = String.fromCodePoint(code);
   const { ctx, w, h, originX, originY } = surf;
 
-  /** @param {string} fallback @param {boolean} withFont @returns {Rendered} */
-  const draw = (fallback, withFont) => {
+  /** @param {string} fallback @param {boolean} withFont @param {TtfStyle} as @returns {Rendered} */
+  const draw = (fallback, withFont, as) => {
     ctx.clearRect(0, 0, w, h);
-    ctx.font = withFont ? cssFont(size, family, style, fallback) : cssGeneric(size, fallback, style);
+    ctx.font = withFont ? cssFont(size, family, as, fallback) : cssGeneric(size, fallback, as);
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#fff';
     ctx.fillText(ch, originX, originY);
     return { px: ctx.getImageData(0, 0, w, h).data, adv: ctx.measureText(ch).width };
   };
 
-  const a = draw(FALLBACKS[0], true);
+  const a = draw(FALLBACKS[0], true, style);
 
   // A difference in either fallback pair proves presence. Spaces draw nothing,
   // so accept them here and normalize advance later in rasterizeSet.
   const inked = hasInk(a, Math.min(threshold, COVERAGE_NOISE + 1));
   if (inked) {
+    const plain = (style.weight ?? 400) === PRESENCE_STYLE.weight && !style.italic;
     /** @param {string} fallback */
     const differs = (fallback) => {
-      const mine = fallback === FALLBACKS[0] ? a : draw(fallback, true);
-      const theirs = draw(fallback, false);
+      const mine =
+        plain && fallback === FALLBACKS[0] ? a : draw(fallback, true, PRESENCE_STYLE);
+      const theirs = draw(fallback, false, PRESENCE_STYLE);
       return !sameInk(mine, theirs);
     };
     if (
       !differs(FALLBACKS[0]) &&
       !differs(FALLBACKS[1]) &&
-      !drawsItselfElsewhere(code, size, family, style)
+      !drawsItselfElsewhere(code, size, family)
     ) {
       return null;
     }

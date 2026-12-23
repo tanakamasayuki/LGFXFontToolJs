@@ -47,3 +47,18 @@ test('最も近いウェイトを選び、同じ近さなら細いほうにす�
   assert.equal(nearestWeight([400, 700], 600), 700);
   assert.equal(nearestWeight([400, 600], 500), 400);
 });
+
+test('文字を 1 つも含まない書体は NOT_COVERED になる', async () => {
+  const real = globalThis.fetch;
+  const css = '@font-face { src: url(https://example.com/a.woff2); unicode-range: U+0-FF; }';
+  globalThis.fetch = async () => new Response(css);
+  try {
+    await assert.rejects(loadGoogleFont('Roboto', [0x3042]), { code: 'NOT_COVERED' });
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('lgfx-font-tool/googlefonts で import できる', async () => {
+  assert.equal(import.meta.resolve('lgfx-font-tool/googlefonts'), import.meta.resolve('../web/googlefonts.js'));
+});

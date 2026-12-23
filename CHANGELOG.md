@@ -17,6 +17,14 @@
 - (JA) `web/googlefonts.js`: 一覧にある書体に無いスタイルを頼むと、`loadGoogleFont` が `code: 'STYLE_UNAVAILABLE'` 付きのエラーを投げる。Google の 400 には CORS ヘッダが無いので、ブラウザでは通信できないときと同じ `Failed to fetch` になっていた。
 - (EN) Web Generator: weights the selected family does not have can no longer be picked; choosing one used to end in `Failed to fetch`. Italic stays available for every family: without a real italic, the upright is slanted.
 - (JA) Web Generator: 選んだ書体に無い太さは選べないようにした。以前は選ぶと `Failed to fetch` になっていた。イタリックはどの書体でも選べる。本物の斜体が無ければ、立体を傾けて作る。
+- (EN) **Rasterizing in bold or italic no longer takes absent characters from a system font.** In some browser setups, Chrome drew kana missing from Roboto with another typeface at weight 600 and up and in italic, and none of them were reported in `missing`. Presence is now tested upright at 400 whatever style is drawn.
+- (JA) **太字や斜体のラスタライズで、書体に無い文字がシステムのフォントから紛れ込まないようにした。** Chrome の環境によっては、ウェイト 600 以上と斜体で、Roboto に無いひらがなが別の書体で描かれ、`missing` にも入らなかった。文字の有無は、描くスタイルによらず立体・400 で判定する。
+- (EN) **CellFont: a value that does not fit its 8-bit field is now an error.** Roboto at em 200 produced a `yOffset` of -145 where the field holds -128 to 127, and the header was written anyway. `EncodeConstraintError` now lists each field in `issues` with the code `CELLFONT_FIELD_RANGE`.
+- (JA) **CellFont: 1 バイトの欄に収まらない値をエラーにした。** Roboto の em 200 では、-128〜127 の欄に対して `yOffset` が -145 になり、そのままヘッダに出力されていた。`EncodeConstraintError` の `issues` に、収まらない欄が `CELLFONT_FIELD_RANGE` として入る。
+- (EN) `web/googlefonts.js` can be imported as `lgfx-font-tool/googlefonts`, and both that and the file path are now stable. When a family covers none of the requested characters, the error from `loadGoogleFont` has `code: 'NOT_COVERED'`.
+- (JA) `web/googlefonts.js` を `lgfx-font-tool/googlefonts` で import できるようにした。この名前もファイルのパスも、今後変えない。指定した文字を書体が 1 つも含まないとき、`loadGoogleFont` のエラーに `code: 'NOT_COVERED'` が付く。
+- (EN) Output of `serializeFont` is now promised to stay readable by `deserializeFont` in every later version (spec §5.3).
+- (JA) `serializeFont` の出力は、以後のどの版の `deserializeFont` でも読めると約束した（仕様書 §5.3）。
 - (EN) Docs: the CLI reference now covers `--max-chain`, which was only in `--help`.
 - (JA) ドキュメント: CLI 仕様書に `--max-chain` を載せた。これまでは `--help` にしか無かった。
 

@@ -9,6 +9,8 @@ import { FormatError } from '../util/errors.js';
 /** @typedef {import('./font.js').Font} Font */
 
 const FORMAT_ID = 'lgfx-font-tool/font';
+// Saved files outlive releases: raising this must keep deserializeFont reading
+// every earlier version (spec §5.3).
 const VERSION = 1;
 
 /** @param {Uint8Array} bytes */

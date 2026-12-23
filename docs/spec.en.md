@@ -400,6 +400,8 @@ A JSON representation of the neutral model is defined. Its purposes are test fix
 
 `serializeFont(font)` / `deserializeFont(json)` are provided. Round-tripping is lossless (same criterion as §13.2).
 
+**The output of `serializeFont` from any published version stays readable by `deserializeFont` in every later one**, because applications save glyphs in this form. Raising `version` must keep the reading of earlier versions. The reverse is not promised: an older tool rejects a newer `version` with `UNSUPPORTED_FEATURE`.
+
 ---
 
 ## 6. Decode
@@ -656,7 +658,7 @@ await generateFont({
 
 - The implementation registers the font via `FontFace`, draws glyphs one character at a time on an `OffscreenCanvas` 2D context, and harvests the alpha channel. **opentype.js and the like are not used** (design decision #2). The method is proven in LGFXScreenBuilder's `fontgen/rasterize.js`; that implementation is migrated and cleaned up here.
 - Whether the font actually carries a given glyph (tofu exclusion) is likewise determined by cross-checking the rasterization result against `measureText` (following fontgen's existing technique).
-- Presence is judged on coverage before the threshold. Compared after thresholding, a small `.` matches the fallback typeface and is wrongly reported as absent. A character the typeface has but the threshold left without a single pixel goes into `blank`, not `missing`; the font keeps an empty glyph for it and fallbacks do not fill it.
+- Presence is judged on coverage before the threshold. Compared after thresholding, a small `.` matches the fallback typeface and is wrongly reported as absent. The comparison is made upright at 400 whatever style is output: in bold or italic, a browser may pick a different fallback typeface for "typeface plus fallback" than for "fallback alone", which made every absent character look present. A character the typeface has but the threshold left without a single pixel goes into `blank`, not `missing`; the font keeps an empty glyph for it and fallbacks do not fill it.
 - **Division of responsibility for fallback fill (decided)**: fallback fill at generation time (rasterizing missing characters at the primary typeface's `em` / threshold, aligning them on the baseline, and recomputing the line box from all glyphs) is a **library feature** (`fallbacks`; what was filled with what is reported in `filled`, and what remains absent in `missing`). **Every typeface is drawn at the same `em`, so the scales align by construction** (previously a measured value had to be threaded through). **Selecting and obtaining** the fill source is the **application's responsibility** (the Generator suggests FALLBACK_CHAIN and never fills on its own). Fallback fill between existing bitmap fonts is **not automated in the library** — it is a `coverage → subset → merge` recipe, and pixel-size compatibility is left to the user's judgment (documented in the usage guide).
 - Calling this outside a browser throws `CapabilityError('RASTERIZER_UNAVAILABLE')`. Node support will be considered later as a rasterizer-injection interface (§18).
 
@@ -815,6 +817,7 @@ Follows the esp-flashjs approach.
 | npm | A single package (measured: 562KB tarball / 1.6MB unpacked). `files` = `dist` / `src` (excluding data) / `types` / NOTICE. **Only the 70 lightweight fonts are bundled (LGFX internal format + Latin GFX ≈ 0.35MB); the 42MB of CJK fonts resolve remotely** (below). `prepack` runs build + types |
 | Font data | Loader resolution order: (1) the location set by `configureFontData({baseUrl})` (for self-hosted mirrors and offline use), (2) local relative to `import.meta.url`, (3) GitHub Pages. A repository clone and the web app on Pages are fully self-contained locally; only npm consumers fetch the CJK fonts on first use. The gzip-bundling idea was rejected (based on measurements: u8g2 data is already RLE-compressed and shrinks to only 80%) |
 | CDN (jsDelivr etc.) | `dist/lgfx-font-tool.min.js`. Font data resolves relative to `dist/fonts/`, so it works on a CDN as-is. The README states explicitly that version pinning is mandatory |
+| Typeface list | `web/googlefonts.js` (`FONTS`, `loadGoogleFont`, …). Read it as `lgfx-font-tool/googlefonts` from npm and as `web/googlefonts.js` from a CDN. **Both paths are public API and do not change.** Errors from `loadGoogleFont` are told apart by `code`: `STYLE_UNAVAILABLE` (the family does not have that style) and `NOT_COVERED` (it has none of the requested characters) |
 | GitHub Pages | Reference app + examples + documentation |
 | GitHub Actions | `ci.yml` (check + build) / `pages.yml`. `release.yml` is a manual-dispatch backup only |
 | npm release procedure | **Published from a local machine (plainbind style; no token stored in the repository)**: `npm login` (first time only) → `npm version <ver>` (preversion runs check; `VERSION`, CDN pins, and the changelog heading are synced automatically) → `npm publish --access public` (prepack runs build + types) → `git push --follow-tags`. CI-based publishing (Trusted Publishing / NPM_TOKEN) remains available as the manual dispatch of `release.yml`. Detailed steps: [release.en.md](./release.en.md) |

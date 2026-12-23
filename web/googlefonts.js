@@ -185,7 +185,8 @@ let loadCount = 0;
  * load, making missing subsets indistinguishable from "not in this typeface".
  *
  * A style that a family in FONTS does not have throws an Error whose `code` is
- * 'STYLE_UNAVAILABLE', before anything is fetched.
+ * 'STYLE_UNAVAILABLE', before anything is fetched. A family covering none of the
+ * code points throws one whose `code` is 'NOT_COVERED'.
  *
  * @param {string} family
  * @param {number[]} codepoints
@@ -199,7 +200,11 @@ export async function loadGoogleFont(family, codepoints, { weight = 400, italic 
   const all = parseCss(await res.text());
   if (!all.length) throw new Error(`Google Fonts CSS: no @font-face for "${family}"`);
   const wanted = all.filter((f) => intersects(f.ranges, codepoints));
-  if (!wanted.length) throw new Error(`"${family}" covers none of the selected characters`);
+  if (!wanted.length) {
+    throw Object.assign(new Error(`"${family}" covers none of the selected characters`), {
+      code: 'NOT_COVERED',
+    });
+  }
 
   // Use a private family name per load so it cannot clash with the page's own webfonts
   const local = into?.family ?? `LGFXFT_GF_${++loadCount}`;
