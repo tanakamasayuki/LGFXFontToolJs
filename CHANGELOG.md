@@ -1,6 +1,8 @@
 # Changelog / 変更履歴
 
 ## Unreleased
+
+## 3.1.0
 - (EN) **CellFont: the first font of a chain is now the one reaching highest above the baseline.** The order was by smallest code point, so Roboto digits with `-` and `.` started the chain with the two punctuation marks. A renderer that finds the baseline from the first font's `yOffset` (TinyGFX does) then drew the digits 15 px above the line. Same size, different order. **Existing headers this affects fail `--check` until rebuilt.** Spec §8 now requires it.
 - (JA) **CellFont: 連鎖の先頭を、ベースラインから上が最も高いフォントにした。** これまでは最小コードポイント順だったので、Roboto の数字と `-` `.` では記号 2 字が先頭に来ていた。先頭の `yOffset` からベースラインを求める描画器（TinyGFX など）では、数字が行の 15px 上に描かれていた。サイズは変わらず、順序だけが変わる。**該当する既存ヘッダは、作り直すまで `--check` で不一致になる。** 仕様書 §8 の条件に加えた。
 - (EN) **CellFont: a set too large for one font is split into a chain instead of failing.** Noto Sans JP with the 2,493 characters of `japaneseUi` stopped with `CELLFONT_TOO_LARGE` at em 16; it is now 2 fonts and 101,657 B. This happens only where the result used to be an error. An explicit `maxChain` / `--max-chain` stays a hard limit and still fails, so that a renderer built without chaining does not silently lose glyphs.

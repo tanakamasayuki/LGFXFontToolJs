@@ -95,4 +95,4 @@ export {
 } from './util/errors.js';
 
 // Updated by scripts/sync-version.js during npm version.
-export const VERSION = '3.0.0';
+export const VERSION = '3.1.0';
