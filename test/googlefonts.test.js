@@ -1,0 +1,49 @@
+// @ts-check
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FONTS, findFont, loadGoogleFont, nearestWeight } from '../web/googlefonts.js';
+
+/** 取得まで進んだことを、通信せずに見分ける。 @param {() => Promise<unknown>} run */
+async function withDeadNetwork(run) {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError('Failed to fetch');
+  };
+  try {
+    await run();
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+test('全書体が昇順の weights と italics を持つ', () => {
+  for (const f of FONTS) {
+    assert.ok(f.weights.includes(400), f.family);
+    for (const list of [f.weights, f.italics]) {
+      assert.deepEqual(list, [...new Set(list)].sort((a, b) => a - b), f.family);
+    }
+  }
+  assert.deepEqual(findFont('DotGothic16')?.italics, []);
+  assert.ok(findFont('Roboto')?.italics.includes(400));
+});
+
+test('無いスタイルは取得前に STYLE_UNAVAILABLE になる', () =>
+  withDeadNetwork(async () => {
+    for (const style of [{ weight: 500 }, { italic: true }]) {
+      await assert.rejects(loadGoogleFont('DotGothic16', [65], style), { code: 'STYLE_UNAVAILABLE' });
+    }
+  }));
+
+test('有るスタイル・中間のウェイト・一覧に無い書体は取得に進む', () =>
+  withDeadNetwork(async () => {
+    await assert.rejects(loadGoogleFont('Roboto', [65], { weight: 700, italic: true }), TypeError);
+    await assert.rejects(loadGoogleFont('Roboto', [65], { weight: 450 }), TypeError);
+    await assert.rejects(loadGoogleFont('Unlisted', [65], { weight: 500 }), TypeError);
+  }));
+
+test('最も近いウェイトを選び、同じ近さなら細いほうにする', () => {
+  assert.equal(nearestWeight([400], 900), 400);
+  assert.equal(nearestWeight([400, 700], 500), 400);
+  assert.equal(nearestWeight([400, 700], 600), 700);
+  assert.equal(nearestWeight([400, 600], 500), 400);
+});

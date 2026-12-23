@@ -33,7 +33,7 @@ import {
   t,
   SUPPORTED_LOCALES,
 } from './i18n.js';
-import { FONTS, findFont, loadGoogleFont, FALLBACK_CHAIN } from './googlefonts.js';
+import { FONTS, findFont, loadGoogleFont, nearestWeight, FALLBACK_CHAIN } from './googlefonts.js';
 import { $, debounce, download, drawFontTo } from './ui.js';
 import { renderCharmap, copyCharacters } from './charmap.js';
 
@@ -226,6 +226,28 @@ function charsPreview(cps, max) {
 }
 
 /**
+ * The closest style the family really has. Without a real italic the upright is
+ * loaded, and the canvas slants it because generateFont still gets `italic`.
+ * @param {string} family
+ * @param {{weight: number, italic: boolean}} style
+ */
+function availableStyle(family, { weight, italic }) {
+  const f = findFont(family);
+  if (!f) return { weight, italic };
+  const w = nearestWeight(f.weights, weight);
+  return { weight: w, italic: italic && f.italics.includes(w) };
+}
+
+/** Leaves only the weights the selected family has; a local file takes any. */
+function syncWeights() {
+  const f = sourceKind === 'google' ? findFont(gFamily) : null;
+  for (const option of weightEl.options) {
+    option.disabled = f !== null && !f.weights.includes(Number(option.value));
+  }
+  if (f) weightEl.value = String(nearestWeight(f.weights, Number(weightEl.value)));
+}
+
+/**
  * Turns the current source (a Google family or a local file) into something
  * generateFont accepts. For Google, only the subsets covering the requested
  * characters are fetched, continuing from what is already loaded.
@@ -234,7 +256,7 @@ function charsPreview(cps, max) {
  */
 async function resolveSource(cps) {
   if (sourceKind === 'google') {
-    const { weight, italic } = styleNow();
+    const { weight, italic } = availableStyle(gFamily, styleNow());
     const key = `${gFamily}|${weight}|${italic}`;
     const loaded = await loadGoogleFont(gFamily, cps, {
       weight,
@@ -278,6 +300,7 @@ function setSourceKind(kind) {
   tabFileEl.classList.toggle('on', kind === 'file');
   srcGoogleEl.hidden = kind !== 'google';
   srcFileEl.hidden = kind !== 'file';
+  syncWeights();
   syncAttribution();
   scheduleLive();
 }
@@ -307,6 +330,7 @@ function renderGoogleList() {
       gFamily = f.family;
       gfState = null;
       renderGoogleList();
+      syncWeights();
       syncAttribution();
       scheduleLive();
     });
@@ -635,20 +659,14 @@ fbApplyEl.addEventListener('click', async () => {
   fbApplyEl.disabled = true;
   try {
     fbStatusEl.textContent = t('gen.fetching');
-    const { weight, italic } = styleNow();
+    // The fill-in family may not have that style, so take the closest it has
+    const { weight, italic } = availableStyle(fam, styleNow());
     const key = `${fam}|${weight}|${italic}`;
-    /** @type {Awaited<ReturnType<typeof loadGoogleFont>>} */
-    let loaded;
-    try {
-      loaded = await loadGoogleFont(fam, baseMissing, {
-        weight,
-        italic,
-        into: fbState?.key === key ? fbState : null,
-      });
-    } catch {
-      // The fill-in family may not have that weight. Retry at 400
-      loaded = await loadGoogleFont(fam, baseMissing, { weight: 400, italic: false, into: null });
-    }
+    const loaded = await loadGoogleFont(fam, baseMissing, {
+      weight,
+      italic,
+      into: fbState?.key === key ? fbState : null,
+    });
     fbState = { key, family: loaded.family, loaded: loaded.loaded };
     const r = await generateFont({
       family: loaded.family,

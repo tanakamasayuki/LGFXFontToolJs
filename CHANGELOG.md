@@ -11,8 +11,12 @@
 - (JA) `generateFont` と `rasterizeSet` が `blank` も返す。書体には有るが、しきい値で 1 画素も残らなかった文字。フォントには空のグリフとして残り、補完では置き換えない。
 - (EN) `packCellFont` is exported, giving the total `bytes` and, in `chain[0]`, the `yAdvance` and `yOffset` of the first font without parsing the generated source. `encodeCSource` takes `pragmaOnce: false` for `cellfont`, for embedding the result in another file.
 - (JA) `packCellFont` を公開した。生成ソースを読み解かなくても、総量は `bytes`、先頭フォントの `yAdvance` と `yOffset` は `chain[0]` で分かる。`encodeCSource` の `cellfont` に `pragmaOnce: false` を足した。結果を別のファイルに埋め込むとき用。
-- (EN) `web/googlefonts.js`: each entry of `FONTS` has `weights`, the upright weights Google Fonts serves for it. Asking for any other is HTTP 400.
-- (JA) `web/googlefonts.js`: `FONTS` の各項目に `weights` を足した。Google Fonts がその書体で配信している立体のウェイトで、それ以外を頼むと HTTP 400 になる。
+- (EN) `web/googlefonts.js`: each entry of `FONTS` has `weights` and `italics`, the upright and italic weights Google Fonts serves for it. `italics` is empty for a family without italics.
+- (JA) `web/googlefonts.js`: `FONTS` の各項目に `weights` と `italics` を足した。Google Fonts がその書体で配信している立体と斜体のウェイト。斜体の無い書体の `italics` は空。
+- (EN) `web/googlefonts.js`: `loadGoogleFont` throws an error with `code: 'STYLE_UNAVAILABLE'` when a listed family does not have the requested style. Google's 400 carries no CORS header, so a browser reported it as `Failed to fetch`, the same as a dead network.
+- (JA) `web/googlefonts.js`: 一覧にある書体に無いスタイルを頼むと、`loadGoogleFont` が `code: 'STYLE_UNAVAILABLE'` 付きのエラーを投げる。Google の 400 には CORS ヘッダが無いので、ブラウザでは通信できないときと同じ `Failed to fetch` になっていた。
+- (EN) Web Generator: weights the selected family does not have can no longer be picked; choosing one used to end in `Failed to fetch`. Italic stays available for every family: without a real italic, the upright is slanted.
+- (JA) Web Generator: 選んだ書体に無い太さは選べないようにした。以前は選ぶと `Failed to fetch` になっていた。イタリックはどの書体でも選べる。本物の斜体が無ければ、立体を傾けて作る。
 - (EN) Docs: the CLI reference now covers `--max-chain`, which was only in `--help`.
 - (JA) ドキュメント: CLI 仕様書に `--max-chain` を載せた。これまでは `--help` にしか無かった。
 

@@ -25,7 +25,8 @@ const ALL_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
  * @typedef {object} CuratedFont
  * @property {string} family
  * @property {string} script - 'latin' | 'display' | 'japanese' | 'symbol' | 'cjk'
- * @property {number[]} weights - Upright weights the CSS API serves; any other is HTTP 400
+ * @property {number[]} weights - Upright weights the CSS API serves, in steps of 100
+ * @property {number[]} italics - The same for italics; empty when the family has none
  * @property {{id: string, name: string, url: string}} license
  * @property {string} by
  * @property {boolean} [mono]
@@ -35,44 +36,44 @@ const ALL_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 /** @type {CuratedFont[]} */
 export const FONTS = [
   // --- Latin UI ---
-  { family: 'Roboto', script: 'latin', weights: ALL_WEIGHTS, license: APACHE, by: 'Christian Robertson' },
-  { family: 'Roboto Mono', script: 'latin', weights: [100, 200, 300, 400, 500, 600, 700], mono: true, license: APACHE, by: 'Christian Robertson' },
-  { family: 'Roboto Condensed', script: 'latin', weights: ALL_WEIGHTS, license: APACHE, by: 'Christian Robertson' },
-  { family: 'Inter', script: 'latin', weights: ALL_WEIGHTS, license: OFL, by: 'Rasmus Andersson' },
-  { family: 'Noto Sans', script: 'latin', weights: ALL_WEIGHTS, license: OFL, by: 'Google' },
-  { family: 'JetBrains Mono', script: 'latin', weights: [100, 200, 300, 400, 500, 600, 700, 800], mono: true, license: OFL, by: 'JetBrains' },
-  { family: 'Oswald', script: 'latin', weights: [200, 300, 400, 500, 600, 700], license: OFL, by: 'Vernon Adams' },
-  { family: 'Montserrat', script: 'latin', weights: ALL_WEIGHTS, license: OFL, by: 'Julieta Ulanovsky' },
+  { family: 'Roboto', script: 'latin', weights: ALL_WEIGHTS, italics: ALL_WEIGHTS, license: APACHE, by: 'Christian Robertson' },
+  { family: 'Roboto Mono', script: 'latin', weights: [100, 200, 300, 400, 500, 600, 700], italics: [100, 200, 300, 400, 500, 600, 700], mono: true, license: APACHE, by: 'Christian Robertson' },
+  { family: 'Roboto Condensed', script: 'latin', weights: ALL_WEIGHTS, italics: ALL_WEIGHTS, license: APACHE, by: 'Christian Robertson' },
+  { family: 'Inter', script: 'latin', weights: ALL_WEIGHTS, italics: ALL_WEIGHTS, license: OFL, by: 'Rasmus Andersson' },
+  { family: 'Noto Sans', script: 'latin', weights: ALL_WEIGHTS, italics: ALL_WEIGHTS, license: OFL, by: 'Google' },
+  { family: 'JetBrains Mono', script: 'latin', weights: [100, 200, 300, 400, 500, 600, 700, 800], italics: [100, 200, 300, 400, 500, 600, 700, 800], mono: true, license: OFL, by: 'JetBrains' },
+  { family: 'Oswald', script: 'latin', weights: [200, 300, 400, 500, 600, 700], italics: [], license: OFL, by: 'Vernon Adams' },
+  { family: 'Montserrat', script: 'latin', weights: ALL_WEIGHTS, italics: ALL_WEIGHTS, license: OFL, by: 'Julieta Ulanovsky' },
 
   // --- Display / clock ---
-  { family: 'Orbitron', script: 'display', weights: [400, 500, 600, 700, 800, 900], license: OFL, by: 'Matt McInerney' },
-  { family: 'Share Tech Mono', script: 'display', weights: [400], mono: true, license: OFL, by: 'Carrois Apostrophe' },
-  { family: 'VT323', script: 'display', weights: [400], mono: true, pixel: true, license: OFL, by: 'Peter Hull' },
-  { family: 'Silkscreen', script: 'display', weights: [400, 700], pixel: true, license: OFL, by: 'Jason Kottke' },
-  { family: 'Micro 5', script: 'display', weights: [400], pixel: true, license: OFL, by: 'Ryoichi Tsunekawa' },
-  { family: 'Tiny5', script: 'display', weights: ALL_WEIGHTS, pixel: true, license: OFL, by: 'Sabor Design' },
-  { family: 'Pixelify Sans', script: 'display', weights: [400, 500, 600, 700], pixel: true, license: OFL, by: 'Elena Kozadaeva' },
+  { family: 'Orbitron', script: 'display', weights: [400, 500, 600, 700, 800, 900], italics: [], license: OFL, by: 'Matt McInerney' },
+  { family: 'Share Tech Mono', script: 'display', weights: [400], italics: [], mono: true, license: OFL, by: 'Carrois Apostrophe' },
+  { family: 'VT323', script: 'display', weights: [400], italics: [], mono: true, pixel: true, license: OFL, by: 'Peter Hull' },
+  { family: 'Silkscreen', script: 'display', weights: [400, 700], italics: [], pixel: true, license: OFL, by: 'Jason Kottke' },
+  { family: 'Micro 5', script: 'display', weights: [400], italics: [], pixel: true, license: OFL, by: 'Ryoichi Tsunekawa' },
+  { family: 'Tiny5', script: 'display', weights: ALL_WEIGHTS, italics: ALL_WEIGHTS, pixel: true, license: OFL, by: 'Sabor Design' },
+  { family: 'Pixelify Sans', script: 'display', weights: [400, 500, 600, 700], italics: [], pixel: true, license: OFL, by: 'Elena Kozadaeva' },
 
   // --- Japanese ---
-  { family: 'Noto Sans JP', script: 'japanese', weights: ALL_WEIGHTS, license: OFL, by: 'Google' },
-  { family: 'Noto Serif JP', script: 'japanese', weights: [200, 300, 400, 500, 600, 700, 800, 900], license: OFL, by: 'Google' },
-  { family: 'M PLUS 1', script: 'japanese', weights: ALL_WEIGHTS, license: OFL, by: 'Coji Morishita' },
-  { family: 'M PLUS 1 Code', script: 'japanese', weights: [100, 200, 300, 400, 500, 600, 700], mono: true, license: OFL, by: 'Coji Morishita' },
-  { family: 'M PLUS 2', script: 'japanese', weights: ALL_WEIGHTS, license: OFL, by: 'Coji Morishita' },
-  { family: 'Kosugi Maru', script: 'japanese', weights: [400], license: APACHE, by: 'MOTOYA' },
-  { family: 'Sawarabi Gothic', script: 'japanese', weights: [400], license: OFL, by: 'mshio' },
-  { family: 'Zen Maru Gothic', script: 'japanese', weights: [300, 400, 500, 700, 900], license: OFL, by: 'Yoshimichi Ohira' },
-  { family: 'BIZ UDGothic', script: 'japanese', weights: [400, 700], license: OFL, by: 'Morisawa' },
-  { family: 'BIZ UDPGothic', script: 'japanese', weights: [400, 700], license: OFL, by: 'Morisawa' },
-  { family: 'DotGothic16', script: 'japanese', weights: [400], pixel: true, license: OFL, by: 'Fontworks' },
+  { family: 'Noto Sans JP', script: 'japanese', weights: ALL_WEIGHTS, italics: [], license: OFL, by: 'Google' },
+  { family: 'Noto Serif JP', script: 'japanese', weights: [200, 300, 400, 500, 600, 700, 800, 900], italics: [], license: OFL, by: 'Google' },
+  { family: 'M PLUS 1', script: 'japanese', weights: ALL_WEIGHTS, italics: [], license: OFL, by: 'Coji Morishita' },
+  { family: 'M PLUS 1 Code', script: 'japanese', weights: [100, 200, 300, 400, 500, 600, 700], italics: [], mono: true, license: OFL, by: 'Coji Morishita' },
+  { family: 'M PLUS 2', script: 'japanese', weights: ALL_WEIGHTS, italics: [], license: OFL, by: 'Coji Morishita' },
+  { family: 'Kosugi Maru', script: 'japanese', weights: [400], italics: [], license: APACHE, by: 'MOTOYA' },
+  { family: 'Sawarabi Gothic', script: 'japanese', weights: [400], italics: [], license: OFL, by: 'mshio' },
+  { family: 'Zen Maru Gothic', script: 'japanese', weights: [300, 400, 500, 700, 900], italics: [], license: OFL, by: 'Yoshimichi Ohira' },
+  { family: 'BIZ UDGothic', script: 'japanese', weights: [400, 700], italics: [], license: OFL, by: 'Morisawa' },
+  { family: 'BIZ UDPGothic', script: 'japanese', weights: [400, 700], italics: [], license: OFL, by: 'Morisawa' },
+  { family: 'DotGothic16', script: 'japanese', weights: [400], italics: [], pixel: true, license: OFL, by: 'Fontworks' },
 
   // --- Symbols (a fill-in source rather than a body face) ---
-  { family: 'Noto Sans Symbols 2', script: 'symbol', weights: [400], license: OFL, by: 'Google' },
+  { family: 'Noto Sans Symbols 2', script: 'symbol', weights: [400], italics: [], license: OFL, by: 'Google' },
 
   // --- Other CJK ---
-  { family: 'Noto Sans SC', script: 'cjk', weights: ALL_WEIGHTS, license: OFL, by: 'Google' },
-  { family: 'Noto Sans TC', script: 'cjk', weights: ALL_WEIGHTS, license: OFL, by: 'Google' },
-  { family: 'Noto Sans KR', script: 'cjk', weights: ALL_WEIGHTS, license: OFL, by: 'Google' },
+  { family: 'Noto Sans SC', script: 'cjk', weights: ALL_WEIGHTS, italics: [], license: OFL, by: 'Google' },
+  { family: 'Noto Sans TC', script: 'cjk', weights: ALL_WEIGHTS, italics: [], license: OFL, by: 'Google' },
+  { family: 'Noto Sans KR', script: 'cjk', weights: ALL_WEIGHTS, italics: [], license: OFL, by: 'Google' },
 ];
 
 /** @param {string} family */
@@ -142,6 +143,32 @@ function parseCss(css) {
 const intersects = (ranges, cps) =>
   !ranges || cps.some((c) => ranges.some(([lo, hi]) => c >= lo && c <= hi));
 
+/**
+ * The weight in `weights` closest to the one asked for; the lighter of two equally close.
+ * @param {number[]} weights ascending
+ * @param {number} weight
+ */
+export const nearestWeight = (weights, weight) =>
+  weights.reduce((best, w) => (Math.abs(w - weight) < Math.abs(best - weight) ? w : best));
+
+/**
+ * Rejects a style the listed family is known not to have. The CSS API answers
+ * those with a 400 that carries no CORS header, so in a browser fetch() fails
+ * with the same TypeError as a dead network and the status is never seen.
+ *
+ * Only steps of 100 are judged, since that is what the lists hold: a variable
+ * family also serves weights in between.
+ * @param {string} family @param {number} weight @param {boolean} italic
+ */
+function assertStyle(family, weight, italic) {
+  const font = findFont(family);
+  if (!font || weight % 100 !== 0) return;
+  if ((italic ? font.italics : font.weights).includes(weight)) return;
+  throw Object.assign(new Error(`"${family}" has no ${italic ? 'italic' : 'upright'} weight ${weight}`), {
+    code: 'STYLE_UNAVAILABLE',
+  });
+}
+
 let loadCount = 0;
 
 /**
@@ -157,12 +184,16 @@ let loadCount = 0;
  * Without it, regenerating with a wider character set would keep the old partial
  * load, making missing subsets indistinguishable from "not in this typeface".
  *
+ * A style that a family in FONTS does not have throws an Error whose `code` is
+ * 'STYLE_UNAVAILABLE', before anything is fetched.
+ *
  * @param {string} family
  * @param {number[]} codepoints
  * @param {{weight?: number, italic?: boolean, into?: {family: string, loaded: Set<string>} | null}} [opts]
  * @returns {Promise<{family: string, loaded: Set<string>, subsets: number, of: number}>}
  */
 export async function loadGoogleFont(family, codepoints, { weight = 400, italic = false, into = null } = {}) {
+  assertStyle(family, weight, italic);
   const res = await fetch(cssUrlFor(family, weight, italic));
   if (!res.ok) throw new Error(`Google Fonts CSS: HTTP ${res.status}`);
   const all = parseCss(await res.text());
