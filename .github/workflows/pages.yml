@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,5 +32,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # The uploaded artifact can take from seconds to a minute to show up in the
+      # listing deploy-pages reads, and it fails at once when it finds none
+      # (actions/deploy-pages#451). Wait a little, then try once more.
+      - run: sleep 10
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
