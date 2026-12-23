@@ -31,7 +31,6 @@ const SPACES = new Set([
   0x20, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008,
   0x2009, 0x200a, 0x202f, 0x205f, 0x3000,
 ]);
-void SPACES; // Presence currently relies on rasterizeOne ink comparison; keep this list as reference.
 
 /** Throws CapabilityError outside a browser environment. */
 export function ensureRasterizer() {
@@ -154,6 +153,9 @@ function declares(family, code) {
     }
     declaredCache.byFamily.set(family, ranges);
   }
+  // Nothing is known about a family that is not in document.fonts, such as one
+  // installed on the system.
+  if (ranges.length === 0) return true;
   return ranges.some((/** @type {[number, number]} */ [lo, hi]) => code >= lo && code <= hi);
 }
 
@@ -186,6 +188,43 @@ function drawsItselfElsewhere(code, size, family) {
     if (!sameInk(draw(fb, true), draw(fb, false))) return true;
   }
   return false;
+}
+
+// A character that no installed font has either is drawn as .notdef, the typeface's
+// own on one side of the comparison and the fallback's on the other, so the two
+// differ and it would look present. This private-use code point stands in for one.
+const NOWHERE = '\u{10FFFD}';
+
+/** @type {{surf: Surface | null, family: string, own: Rendered | null, generic: Rendered | null}} */
+let notdefCache = { surf: null, family: '', own: null, generic: null };
+
+/**
+ * How .notdef looks on this surface, with the typeface and with the fallback alone.
+ * @param {Surface} surf @param {number} size @param {string} family
+ */
+function notdefOf(surf, size, family) {
+  if (notdefCache.surf !== surf || notdefCache.family !== family) {
+    const { ctx, w, h, originX, originY } = surf;
+    /** @param {string} font @returns {Rendered} */
+    const draw = (font) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = font;
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(NOWHERE, originX, originY);
+      return { px: ctx.getImageData(0, 0, w, h).data, adv: ctx.measureText(NOWHERE).width };
+    };
+    notdefCache = {
+      surf,
+      family,
+      own: draw(cssFont(size, family, PRESENCE_STYLE, FALLBACKS[0])),
+      generic: draw(cssGeneric(size, FALLBACKS[0], PRESENCE_STYLE)),
+    };
+  }
+  return {
+    own: /** @type {Rendered} */ (notdefCache.own),
+    generic: /** @type {Rendered} */ (notdefCache.generic),
+  };
 }
 
 /**
@@ -228,15 +267,31 @@ function rasterizeOne(surf, code, size, family, style, threshold, bpp = 1) {
 
   const a = draw(FALLBACKS[0], true, style);
 
+  const plain = (style.weight ?? 400) === PRESENCE_STYLE.weight && !style.italic;
+  const upright = plain ? a : draw(FALLBACKS[0], true, PRESENCE_STYLE);
+
+  if (!SPACES.has(code)) {
+    if (!declares(family, code)) return null;
+    // Both sides have to be .notdef. When only the typeface's matches, a system font
+    // has the character, so an absent one would have been drawn from there: the
+    // typeface's own glyph just looks like its .notdef (U+25A1 may).
+    const notdef = notdefOf(surf, size, family);
+    if (
+      sameInk(upright, notdef.own) &&
+      sameInk(draw(FALLBACKS[0], false, PRESENCE_STYLE), notdef.generic)
+    ) {
+      return null;
+    }
+  }
+
   // A difference in either fallback pair proves presence. Spaces draw nothing,
   // so accept them here and normalize advance later in rasterizeSet.
   const inked = hasInk(a, Math.min(threshold, COVERAGE_NOISE + 1));
   if (inked) {
-    const plain = (style.weight ?? 400) === PRESENCE_STYLE.weight && !style.italic;
     /** @param {string} fallback */
     const differs = (fallback) => {
       const mine =
-        plain && fallback === FALLBACKS[0] ? a : draw(fallback, true, PRESENCE_STYLE);
+        fallback === FALLBACKS[0] ? upright : draw(fallback, true, PRESENCE_STYLE);
       const theirs = draw(fallback, false, PRESENCE_STYLE);
       return !sameInk(mine, theirs);
     };

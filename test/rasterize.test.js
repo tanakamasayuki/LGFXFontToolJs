@@ -4,12 +4,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 /** 濃淡（横並びの画素）。書体に無い文字は代替書体のものが描かれる。 @type {Record<string, number[]>} */
-const FALLBACK = { '.': [194, 236, 53], x: [200, 200], z: [90, 90] };
+const FALLBACK = { '.': [194, 236, 53], x: [200, 200], z: [90, 90], '□': [120, 120, 120] };
+/** どのフォントにも無い文字の印。書体と代替で絵が違う。 */
+const NOTDEF = { own: [255, 0, 255, 0, 255], generic: [255, 255] };
 /** @type {Record<string, Record<string, number[]>>} */
 const FACES = {
   // 「.」は 2 値化すると代替書体と同じ形、「,」はしきい値に届かない
   main: { '.': [220, 255, 115], ',': [100, 90], ' ': [] },
   second: { x: [255, 10, 255], ',': [255] },
+  // 「□」の字形が、書体の .notdef と同じ
+  boxy: { '□': [255, 0, 255, 0, 255], a: [255] },
+  ranged: { a: [255] },
 };
 
 class FakeContext {
@@ -27,9 +32,14 @@ class FakeContext {
     const family = /"([^"]+)"/.exec(this.font)?.[1] ?? '';
     const own = FACES[family]?.[ch];
     if (own) return own;
+    if (!FALLBACK[ch]) {
+      // 範囲を宣言した書体の外では、何も描かない .notdef になる環境がある
+      if (family === 'ranged') return [];
+      return family ? NOTDEF.own : NOTDEF.generic;
+    }
     // 太字と斜体では、書体を並べたときだけ別の代替書体が選ばれるブラウザを真似る
     if (family && /^(italic|[6-9]00)/.test(this.font)) return [255, 255, 255, 255];
-    return FALLBACK[ch] ?? [];
+    return FALLBACK[ch];
   }
   /** @param {string} ch @param {number} x @param {number} y */
   fillText(ch, x, y) {
@@ -48,7 +58,9 @@ class FakeContext {
 }
 Object.assign(globalThis, {
   FontFace: class {},
-  document: { fonts: Object.assign([], { size: 0 }) },
+  document: {
+    fonts: Object.assign([{ family: 'ranged', unicodeRange: 'U+0-FF' }], { size: 1 }),
+  },
   OffscreenCanvas: class {
     getContext() {
       return new FakeContext();
@@ -92,4 +104,23 @@ test('太字と斜体でも、書体に無い文字は missing', async () => {
     assert.deepEqual(missing, [0x78]);
     assert.deepEqual([...font.glyphs.keys()], [0x2e]);
   }
+});
+
+test('どのフォントにも無い文字は missing（.notdef を字形とみなさない）', async () => {
+  for (const style of [{}, { weight: 900 }, { italic: true }]) {
+    const r = await generateFont({ family: 'main', em: 16, codepoints: '. あ', style });
+    assert.deepEqual(r.missing, [0x3042]);
+    assert.deepEqual([...r.font.glyphs.keys()], [0x20, 0x2e]);
+  }
+});
+
+test('宣言した範囲の外は、何も描かれなくても missing', async () => {
+  const r = await generateFont({ family: 'ranged', em: 16, codepoints: 'aあ' });
+  assert.deepEqual(r.missing, [0x3042]);
+  assert.deepEqual(r.blank, []);
+});
+
+test('.notdef と同じ絵の字形は、代替書体にその文字があれば有ると分かる', async () => {
+  const r = await generateFont({ family: 'boxy', em: 16, codepoints: 'a□' });
+  assert.deepEqual(r.missing, []);
 });

@@ -1,6 +1,10 @@
 # Changelog / 変更履歴
 
 ## Unreleased
+- (EN) **Rasterizing: a character that no installed font has is now reported as missing.** On a machine without Japanese fonts, all 86 hiragana asked of Roboto came out as its .notdef box and `missing` stayed empty. Any image equal to .notdef now counts as absent, and so does a code point outside the `unicodeRange` the face declares. Present in every earlier version.
+- (JA) **ラスタライズ: OS のどのフォントにも無い文字を missing と報告するようにした。** 日本語フォントの無い PC では、Roboto にひらがな 86 字を頼むと、すべて「無い文字の印」（.notdef の □）が字形として出力され、`missing` は空のままだった。.notdef と同じ絵なら「無い」とし、書体が宣言した `unicodeRange` の外も「無い」とする。以前のすべての版にあった不具合。
+- (EN) CI: presence detection now runs in a real Chrome, with and without a Japanese system font (`scripts/check-presence.mjs`). The answer depends on what the machine has installed, which Node tests cannot show.
+- (JA) CI: 文字の有無の判定を、本物の Chrome で、日本語フォントのある環境と無い環境の両方で確かめるようにした（`scripts/check-presence.mjs`）。結果が PC に入っているフォントで変わるので、Node のテストでは分からない。
 
 ## 3.1.0
 - (EN) **CellFont: the first font of a chain is now the one reaching highest above the baseline.** The order was by smallest code point, so Roboto digits with `-` and `.` started the chain with the two punctuation marks. A renderer that finds the baseline from the first font's `yOffset` (TinyGFX does) then drew the digits 15 px above the line. Same size, different order. **Existing headers this affects fail `--check` until rebuilt.** Spec §8 now requires it.

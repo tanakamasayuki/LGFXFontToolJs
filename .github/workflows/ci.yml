@@ -21,6 +21,21 @@ jobs:
       - run: npm run smoke:dist
       - run: npm run build:site
 
+  # Presence detection compares against system fonts, so it has to hold in a real
+  # browser both when a system font has the character and when none does. The script
+  # hides the Japanese fonts for the second case.
+  presence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y fontconfig fonts-dejavu-core fonts-ipafont-gothic
+      - run: node scripts/check-presence.mjs
+
   # The rasterizer is a native optional dependency, so whether it works is a
   # per-platform fact the source cannot establish. @napi-rs/canvas ships prebuilt
   # binaries per platform; these runners cover linux-x64, linux-arm64,
