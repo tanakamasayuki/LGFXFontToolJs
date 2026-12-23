@@ -430,12 +430,19 @@ raw form, and `bdf` has no C source form).
 | --- | --- |
 | `--name <ident>` | The C symbol name. Defaults to the basename of `--out`, canonicalized into an identifier |
 | `--target ilp32\|avr` | The `sizeof(CellFont)` used for candidate comparison (28 / 20). Default `ilp32` |
+| `--max-chain <n>` | CellFont: the most fonts a chain may have. Default 2 (see below) |
 | `--no-wrapper` | u8g2: leave out the `lgfx::U8g2font` declaration |
 | `--pin-version` | record this tool's version in the rebuild command (off by default) |
 
 `--target` matters only for CellFont. **The winning candidate changes with the target ABI**,
 which is why format spec §10.4 makes it part of the generator's input. Other formats ignore
 it.
+
+`--max-chain` is CellFont only too. **Leaving it out is not the same as `--max-chain 2`.** A
+large set, such as the Jōyō kanji at 16px, does not fit in one font. Without the option it is
+split into as many fonts as it needs; with it, the number is a hard limit and the build fails
+(format spec §10.2). If your renderer is built with chaining turned off, pass
+`--max-chain 1`; otherwise the characters in the second font onward are not drawn.
 
 #### `--no-wrapper` — u8g2 without LovyanGFX
 

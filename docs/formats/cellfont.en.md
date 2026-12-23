@@ -5,7 +5,7 @@
 - Audience: implementers of generators and renderers for this format
 - Status: **v1 (ratified)**
 - Spec version: `CELLFONT_SPEC_VERSION == 1`
-- Last updated: 2026-08-28
+- Last updated: 2026-12-24
 
 ## 0. What this is
 
@@ -290,7 +290,8 @@ authoritative.
 **The first font's `yOffset` must be the smallest in the chain** (it reaches highest above the
 baseline). A renderer may turn a line top into a baseline from the first font's `-yOffset`
 alone. With a first font holding only `-` and `.`, digits in a later font would stick out
-above the line.
+above the line. This condition was added on 2026-12-24: headers from lgfx-font-tool 3.0.0
+and earlier may not meet it and should be rebuilt.
 
 Why chaining is needed: §10.2 and §11. **`next` lives in the structure rather than in the
 renderer's API (an array of fonts) because chaining is the mechanism that delivers goal 2

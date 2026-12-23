@@ -13,6 +13,8 @@
 - (JA) `packCellFont` を公開した。生成ソースを読み解かなくても、総量は `bytes`、先頭フォントの `yAdvance` と `yOffset` は `chain[0]` で分かる。`encodeCSource` の `cellfont` に `pragmaOnce: false` を足した。結果を別のファイルに埋め込むとき用。
 - (EN) `web/googlefonts.js`: each entry of `FONTS` has `weights`, the upright weights Google Fonts serves for it. Asking for any other is HTTP 400.
 - (JA) `web/googlefonts.js`: `FONTS` の各項目に `weights` を足した。Google Fonts がその書体で配信している立体のウェイトで、それ以外を頼むと HTTP 400 になる。
+- (EN) Docs: the CLI reference now covers `--max-chain`, which was only in `--help`.
+- (JA) ドキュメント: CLI 仕様書に `--max-chain` を載せた。これまでは `--help` にしか無かった。
 
 ## 3.0.0
 - (EN) **The command is now `lgfx-font-tool`, matching the package name; `lgfx-font` is gone.** npx resolves its first argument against the registry, so a command named differently from its package forced the two-part `npx -p lgfx-font-tool lgfx-font build …` on every reader, and a bare `npx lgfx-font` 404s (no such package — and if someone publishes one later, that typo would run a stranger's code). One name for the package, the binary and the npx argument removes all of it: `npx lgfx-font-tool build …`. The `Rebuild with` line, `--help`, error messages, the READMEs and §3 of the CLI reference follow, and §3 no longer has to explain why `-p` was needed.

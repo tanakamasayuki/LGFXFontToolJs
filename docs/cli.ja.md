@@ -408,11 +408,17 @@ lgfx-font-tool charset --list      集合 ID・テンプレート ID と現在�
 | --- | --- |
 | `--name <ident>` | C のシンボル名。省略時は `--out` の basename を C 識別子へ正準化 |
 | `--target ilp32\|avr` | CellFont の候補比較に使う `sizeof(CellFont)`（28 / 20）。既定 `ilp32` |
+| `--max-chain <n>` | CellFont の連鎖の本数の上限。既定 2（下記） |
 | `--no-wrapper` | u8g2 の `lgfx::U8g2font` 宣言を出さない |
 | `--pin-version` | 再現コマンドにツールの版を書き込む（既定は書かない） |
 
 `--target` が要るのは CellFont だけ。**対象 ABI で勝つ候補が変わる**ため、形式仕様 §10.4 が
 これを生成器の入力の一部と定めている。他の形式では無視する。
+
+`--max-chain` も CellFont だけ。**省略と `--max-chain 2` は同じではない。** 常用漢字を
+16px で入れるような大きな集合は 1 本に収まらない。省略していれば必要な本数に分け、
+明示していれば上限として守ってエラーにする（形式仕様 §10.2）。描画器側で連鎖を
+無効にしているときは `--max-chain 1` を付ける。付けないと 2 本目以降の字が出ない。
 
 #### `--no-wrapper` — u8g2 を LovyanGFX 抜きで使う
 
