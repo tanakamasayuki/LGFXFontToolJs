@@ -104,11 +104,16 @@ const cssGeneric = (size, generic, { weight = 400, italic = false } = {}) =>
 
 /** @typedef {{px: Uint8ClampedArray, adv: number}} Rendered */
 
-/** Tests thresholded shape and advance equality. @param {Rendered} a @param {Rendered} b @param {number} threshold */
-function sameInk(a, b, threshold) {
+// Presence is judged on coverage, not on thresholded ink: at small sizes a period
+// thresholds to the same 2x2 square in most typefaces. The margin absorbs the
+// low-bit noise some browsers add to canvas reads against fingerprinting.
+const COVERAGE_NOISE = 8;
+
+/** Tests coverage and advance equality. @param {Rendered} a @param {Rendered} b */
+function sameInk(a, b) {
   if (Math.round(a.adv) !== Math.round(b.adv)) return false;
   for (let i = 3; i < a.px.length; i += 4) {
-    if (a.px[i] >= threshold !== b.px[i] >= threshold) return false;
+    if (Math.abs(a.px[i] - b.px[i]) > COVERAGE_NOISE) return false;
   }
   return true;
 }
@@ -155,8 +160,8 @@ function declares(family, code) {
 /** @type {{of: number, surf: Surface | null}} */
 let altSurf = { of: -1, surf: null };
 
-/** @param {number} code @param {number} size @param {string} family @param {TtfStyle} style @param {number} threshold */
-function drawsItselfElsewhere(code, size, family, style, threshold) {
+/** @param {number} code @param {number} size @param {string} family @param {TtfStyle} style */
+function drawsItselfElsewhere(code, size, family, style) {
   if (!declares(family, code)) return false;
   const at = size * SECOND_OPINION;
   if (altSurf.of !== at) altSurf = { of: at, surf: makeSurface(at) };
@@ -172,7 +177,7 @@ function drawsItselfElsewhere(code, size, family, style, threshold) {
     return { px: ctx.getImageData(0, 0, w, h).data, adv: ctx.measureText(ch).width };
   };
   for (const fb of FALLBACKS) {
-    if (!sameInk(draw(fb, true), draw(fb, false), threshold)) return true;
+    if (!sameInk(draw(fb, true), draw(fb, false))) return true;
   }
   return false;
 }
@@ -187,6 +192,7 @@ function drawsItselfElsewhere(code, size, family, style, threshold) {
  * @property {number} dx  - advance
  * @property {1|8} bpp
  * @property {Uint8Array} bits - row-major; 0/1 for 1bpp, alpha 0..255 for 8bpp
+ * @property {boolean} [blank] - the typeface draws this, but no pixel reached the threshold
  */
 
 /**
@@ -218,17 +224,18 @@ function rasterizeOne(surf, code, size, family, style, threshold, bpp = 1) {
 
   // A difference in either fallback pair proves presence. Spaces draw nothing,
   // so accept them here and normalize advance later in rasterizeSet.
-  if (hasInk(a, threshold)) {
+  const inked = hasInk(a, Math.min(threshold, COVERAGE_NOISE + 1));
+  if (inked) {
     /** @param {string} fallback */
     const differs = (fallback) => {
       const mine = fallback === FALLBACKS[0] ? a : draw(fallback, true);
       const theirs = draw(fallback, false);
-      return !sameInk(mine, theirs, threshold);
+      return !sameInk(mine, theirs);
     };
     if (
       !differs(FALLBACKS[0]) &&
       !differs(FALLBACKS[1]) &&
-      !drawsItselfElsewhere(code, size, family, style, threshold)
+      !drawsItselfElsewhere(code, size, family, style)
     ) {
       return null;
     }
@@ -251,7 +258,17 @@ function rasterizeOne(surf, code, size, family, style, threshold, bpp = 1) {
     }
   }
   if (maxX < 0) {
-    return { code, w: 0, h: 0, x: 0, y: 0, dx: Math.round(a.adv), bpp, bits: new Uint8Array(0) };
+    return {
+      code,
+      w: 0,
+      h: 0,
+      x: 0,
+      y: 0,
+      dx: Math.round(a.adv),
+      bpp,
+      bits: new Uint8Array(0),
+      ...(inked ? { blank: true } : {}),
+    };
   }
 
   const gw = maxX - minX + 1;
@@ -295,7 +312,7 @@ function rasterizeOne(surf, code, size, family, style, threshold, bpp = 1) {
  * @param {1|8} [opts.bpp] - output coverage depth, default 1
  * @param {number} [opts.threshold] - 1bpp alpha threshold, 1..255, default 128
  * @param {(p: {done: number, total: number}) => void} [opts.onProgress]
- * @returns {Promise<{glyphs: RasterGlyph[], missing: number[],
+ * @returns {Promise<{glyphs: RasterGlyph[], missing: number[], blank: number[],
  *   box: {ascent: number, descent: number, height: number}}>}
  */
 export async function rasterizeSet({
@@ -339,7 +356,8 @@ export async function rasterizeSet({
     }
   }
 
-  return { glyphs, missing, box: lineBoxOf(glyphs) };
+  const blank = glyphs.filter((g) => g.blank).map((g) => g.code);
+  return { glyphs, missing, blank, box: lineBoxOf(glyphs) };
 }
 
 /**

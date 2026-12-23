@@ -1,6 +1,18 @@
 # Changelog / 変更履歴
 
 ## Unreleased
+- (EN) **CellFont: the first font of a chain is now the one reaching highest above the baseline.** The order was by smallest code point, so Roboto digits with `-` and `.` started the chain with the two punctuation marks. A renderer that finds the baseline from the first font's `yOffset` (TinyGFX does) then drew the digits 15 px above the line. Same size, different order. **Existing headers this affects fail `--check` until rebuilt.** Spec §8 now requires it.
+- (JA) **CellFont: 連鎖の先頭を、ベースラインから上が最も高いフォントにした。** これまでは最小コードポイント順だったので、Roboto の数字と `-` `.` では記号 2 字が先頭に来ていた。先頭の `yOffset` からベースラインを求める描画器（TinyGFX など）では、数字が行の 15px 上に描かれていた。サイズは変わらず、順序だけが変わる。**該当する既存ヘッダは、作り直すまで `--check` で不一致になる。** 仕様書 §8 の条件に加えた。
+- (EN) **CellFont: a set too large for one font is split into a chain instead of failing.** Noto Sans JP with the 2,493 characters of `japaneseUi` stopped with `CELLFONT_TOO_LARGE` at em 16; it is now 2 fonts and 101,657 B. This happens only where the result used to be an error. An explicit `maxChain` / `--max-chain` stays a hard limit and still fails, so that a renderer built without chaining does not silently lose glyphs.
+- (JA) **CellFont: 1 本に収まらない文字集合を、エラーにせず連鎖に分けるようにした。** Noto Sans JP で `japaneseUi` の 2,493 字は em 16 で `CELLFONT_TOO_LARGE` になっていたが、2 本・101,657 B で出力できる。変わるのは、これまでエラーだった場合だけ。`maxChain` / `--max-chain` を明示したときは上限として守り、今までどおりエラーにする。連鎖を無効にした描画器で字が黙って欠けないようにするため。
+- (EN) **Rasterizing: characters the typeface has are no longer reported as missing.** Presence was judged after thresholding, where the `.` of Noto Sans JP at em 16 is the same 2x2 square as the fallback typeface's. It now compares coverage before the threshold. Regenerating can therefore add characters that were missing before.
+- (JA) **ラスタライズ: 書体に有る文字を「無い」と報告しないようにした。** 有無をしきい値処理の後で判定していたため、em 16 の Noto Sans JP の `.` は代替書体の `.` と同じ 2x2 の四角になり、区別できなかった。しきい値を通す前の濃淡で比べる。作り直すと、以前は無かった字が入ることがある。
+- (EN) `generateFont` and `rasterizeSet` also return `blank`: characters the typeface has but the threshold left without a single pixel. The font keeps an empty glyph for each, and fallbacks do not replace them.
+- (JA) `generateFont` と `rasterizeSet` が `blank` も返す。書体には有るが、しきい値で 1 画素も残らなかった文字。フォントには空のグリフとして残り、補完では置き換えない。
+- (EN) `packCellFont` is exported, giving the total `bytes` and, in `chain[0]`, the `yAdvance` and `yOffset` of the first font without parsing the generated source. `encodeCSource` takes `pragmaOnce: false` for `cellfont`, for embedding the result in another file.
+- (JA) `packCellFont` を公開した。生成ソースを読み解かなくても、総量は `bytes`、先頭フォントの `yAdvance` と `yOffset` は `chain[0]` で分かる。`encodeCSource` の `cellfont` に `pragmaOnce: false` を足した。結果を別のファイルに埋め込むとき用。
+- (EN) `web/googlefonts.js`: each entry of `FONTS` has `weights`, the upright weights Google Fonts serves for it. Asking for any other is HTTP 400.
+- (JA) `web/googlefonts.js`: `FONTS` の各項目に `weights` を足した。Google Fonts がその書体で配信している立体のウェイトで、それ以外を頼むと HTTP 400 になる。
 
 ## 3.0.0
 - (EN) **The command is now `lgfx-font-tool`, matching the package name; `lgfx-font` is gone.** npx resolves its first argument against the registry, so a command named differently from its package forced the two-part `npx -p lgfx-font-tool lgfx-font build …` on every reader, and a bare `npx lgfx-font` 404s (no such package — and if someone publishes one later, that typo would run a stranger's code). One name for the package, the binary and the npx argument removes all of it: `npx lgfx-font-tool build …`. The `Rebuild with` line, `--help`, error messages, the READMEs and §3 of the CLI reference follow, and §3 no longer has to explain why `-p` was needed.

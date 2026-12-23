@@ -19,10 +19,13 @@ const APACHE = {
   url: 'https://www.apache.org/licenses/LICENSE-2.0',
 };
 
+const ALL_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+
 /**
  * @typedef {object} CuratedFont
  * @property {string} family
  * @property {string} script - 'latin' | 'display' | 'japanese' | 'symbol' | 'cjk'
+ * @property {number[]} weights - Upright weights the CSS API serves; any other is HTTP 400
  * @property {{id: string, name: string, url: string}} license
  * @property {string} by
  * @property {boolean} [mono]
@@ -32,44 +35,44 @@ const APACHE = {
 /** @type {CuratedFont[]} */
 export const FONTS = [
   // --- Latin UI ---
-  { family: 'Roboto', script: 'latin', license: APACHE, by: 'Christian Robertson' },
-  { family: 'Roboto Mono', script: 'latin', mono: true, license: APACHE, by: 'Christian Robertson' },
-  { family: 'Roboto Condensed', script: 'latin', license: APACHE, by: 'Christian Robertson' },
-  { family: 'Inter', script: 'latin', license: OFL, by: 'Rasmus Andersson' },
-  { family: 'Noto Sans', script: 'latin', license: OFL, by: 'Google' },
-  { family: 'JetBrains Mono', script: 'latin', mono: true, license: OFL, by: 'JetBrains' },
-  { family: 'Oswald', script: 'latin', license: OFL, by: 'Vernon Adams' },
-  { family: 'Montserrat', script: 'latin', license: OFL, by: 'Julieta Ulanovsky' },
+  { family: 'Roboto', script: 'latin', weights: ALL_WEIGHTS, license: APACHE, by: 'Christian Robertson' },
+  { family: 'Roboto Mono', script: 'latin', weights: [100, 200, 300, 400, 500, 600, 700], mono: true, license: APACHE, by: 'Christian Robertson' },
+  { family: 'Roboto Condensed', script: 'latin', weights: ALL_WEIGHTS, license: APACHE, by: 'Christian Robertson' },
+  { family: 'Inter', script: 'latin', weights: ALL_WEIGHTS, license: OFL, by: 'Rasmus Andersson' },
+  { family: 'Noto Sans', script: 'latin', weights: ALL_WEIGHTS, license: OFL, by: 'Google' },
+  { family: 'JetBrains Mono', script: 'latin', weights: [100, 200, 300, 400, 500, 600, 700, 800], mono: true, license: OFL, by: 'JetBrains' },
+  { family: 'Oswald', script: 'latin', weights: [200, 300, 400, 500, 600, 700], license: OFL, by: 'Vernon Adams' },
+  { family: 'Montserrat', script: 'latin', weights: ALL_WEIGHTS, license: OFL, by: 'Julieta Ulanovsky' },
 
   // --- Display / clock ---
-  { family: 'Orbitron', script: 'display', license: OFL, by: 'Matt McInerney' },
-  { family: 'Share Tech Mono', script: 'display', mono: true, license: OFL, by: 'Carrois Apostrophe' },
-  { family: 'VT323', script: 'display', mono: true, pixel: true, license: OFL, by: 'Peter Hull' },
-  { family: 'Silkscreen', script: 'display', pixel: true, license: OFL, by: 'Jason Kottke' },
-  { family: 'Micro 5', script: 'display', pixel: true, license: OFL, by: 'Ryoichi Tsunekawa' },
-  { family: 'Tiny5', script: 'display', pixel: true, license: OFL, by: 'Sabor Design' },
-  { family: 'Pixelify Sans', script: 'display', pixel: true, license: OFL, by: 'Elena Kozadaeva' },
+  { family: 'Orbitron', script: 'display', weights: [400, 500, 600, 700, 800, 900], license: OFL, by: 'Matt McInerney' },
+  { family: 'Share Tech Mono', script: 'display', weights: [400], mono: true, license: OFL, by: 'Carrois Apostrophe' },
+  { family: 'VT323', script: 'display', weights: [400], mono: true, pixel: true, license: OFL, by: 'Peter Hull' },
+  { family: 'Silkscreen', script: 'display', weights: [400, 700], pixel: true, license: OFL, by: 'Jason Kottke' },
+  { family: 'Micro 5', script: 'display', weights: [400], pixel: true, license: OFL, by: 'Ryoichi Tsunekawa' },
+  { family: 'Tiny5', script: 'display', weights: ALL_WEIGHTS, pixel: true, license: OFL, by: 'Sabor Design' },
+  { family: 'Pixelify Sans', script: 'display', weights: [400, 500, 600, 700], pixel: true, license: OFL, by: 'Elena Kozadaeva' },
 
   // --- Japanese ---
-  { family: 'Noto Sans JP', script: 'japanese', license: OFL, by: 'Google' },
-  { family: 'Noto Serif JP', script: 'japanese', license: OFL, by: 'Google' },
-  { family: 'M PLUS 1', script: 'japanese', license: OFL, by: 'Coji Morishita' },
-  { family: 'M PLUS 1 Code', script: 'japanese', mono: true, license: OFL, by: 'Coji Morishita' },
-  { family: 'M PLUS 2', script: 'japanese', license: OFL, by: 'Coji Morishita' },
-  { family: 'Kosugi Maru', script: 'japanese', license: APACHE, by: 'MOTOYA' },
-  { family: 'Sawarabi Gothic', script: 'japanese', license: OFL, by: 'mshio' },
-  { family: 'Zen Maru Gothic', script: 'japanese', license: OFL, by: 'Yoshimichi Ohira' },
-  { family: 'BIZ UDGothic', script: 'japanese', license: OFL, by: 'Morisawa' },
-  { family: 'BIZ UDPGothic', script: 'japanese', license: OFL, by: 'Morisawa' },
-  { family: 'DotGothic16', script: 'japanese', pixel: true, license: OFL, by: 'Fontworks' },
+  { family: 'Noto Sans JP', script: 'japanese', weights: ALL_WEIGHTS, license: OFL, by: 'Google' },
+  { family: 'Noto Serif JP', script: 'japanese', weights: [200, 300, 400, 500, 600, 700, 800, 900], license: OFL, by: 'Google' },
+  { family: 'M PLUS 1', script: 'japanese', weights: ALL_WEIGHTS, license: OFL, by: 'Coji Morishita' },
+  { family: 'M PLUS 1 Code', script: 'japanese', weights: [100, 200, 300, 400, 500, 600, 700], mono: true, license: OFL, by: 'Coji Morishita' },
+  { family: 'M PLUS 2', script: 'japanese', weights: ALL_WEIGHTS, license: OFL, by: 'Coji Morishita' },
+  { family: 'Kosugi Maru', script: 'japanese', weights: [400], license: APACHE, by: 'MOTOYA' },
+  { family: 'Sawarabi Gothic', script: 'japanese', weights: [400], license: OFL, by: 'mshio' },
+  { family: 'Zen Maru Gothic', script: 'japanese', weights: [300, 400, 500, 700, 900], license: OFL, by: 'Yoshimichi Ohira' },
+  { family: 'BIZ UDGothic', script: 'japanese', weights: [400, 700], license: OFL, by: 'Morisawa' },
+  { family: 'BIZ UDPGothic', script: 'japanese', weights: [400, 700], license: OFL, by: 'Morisawa' },
+  { family: 'DotGothic16', script: 'japanese', weights: [400], pixel: true, license: OFL, by: 'Fontworks' },
 
   // --- Symbols (a fill-in source rather than a body face) ---
-  { family: 'Noto Sans Symbols 2', script: 'symbol', license: OFL, by: 'Google' },
+  { family: 'Noto Sans Symbols 2', script: 'symbol', weights: [400], license: OFL, by: 'Google' },
 
   // --- Other CJK ---
-  { family: 'Noto Sans SC', script: 'cjk', license: OFL, by: 'Google' },
-  { family: 'Noto Sans TC', script: 'cjk', license: OFL, by: 'Google' },
-  { family: 'Noto Sans KR', script: 'cjk', license: OFL, by: 'Google' },
+  { family: 'Noto Sans SC', script: 'cjk', weights: ALL_WEIGHTS, license: OFL, by: 'Google' },
+  { family: 'Noto Sans TC', script: 'cjk', weights: ALL_WEIGHTS, license: OFL, by: 'Google' },
+  { family: 'Noto Sans KR', script: 'cjk', weights: ALL_WEIGHTS, license: OFL, by: 'Google' },
 ];
 
 /** @param {string} family */

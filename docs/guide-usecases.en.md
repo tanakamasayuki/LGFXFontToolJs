@@ -165,7 +165,7 @@ Because rasterization uses the browser's canvas, this one feature is
 ```js
 import { generateFont, resolveCharset, encodeCSource } from 'lgfx-font-tool';
 
-const { font, missing, filled } = await generateFont({
+const { font, missing, blank, filled } = await generateFont({
   source: ttfArrayBuffer,          // or a URL. For a registered CSS family name, use family: '...'
   em: 24,                          // em size (a full-width character advances this much)
   bpp: 8,                          // 1: binary; 8: AA coverage for VLW/BFF
@@ -181,6 +181,7 @@ const { font, missing, filled } = await generateFont({
 });
 console.log('which fallback filled what:', filled);
 console.log('characters found nowhere:', missing.map((cp) => String.fromCodePoint(cp)));
+console.log('erased by the threshold:', blank.map((cp) => String.fromCodePoint(cp)));
 ```
 
 When the fill is a separate call, **passing the same `em` is all it takes** for the scales

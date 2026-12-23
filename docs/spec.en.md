@@ -451,8 +451,11 @@ decodeCSource(text)  // -> Array<{name, format, font}>  Supports multiple fonts 
 
 ```js
 encodeCSource(font, { format, symbolName, language })  // -> string
+packCellFont(font, { abi, maxChain })                  // -> { chain, bytes, candidate, candidates }
 ```
 
+- `cellfont` also takes `abi` / `maxChain` / `pragmaOnce`. `pragmaOnce: false` leaves out `#pragma once`, for embedding the result in another file.
+- `packCellFont` returns what `cellfont` emits. `bytes` is the total data size, and `chain[0]` is the first font, the one a sketch refers to: its `yAdvance` is the line advance and `-yOffset` the ascent of the whole font. Pass the same `abi` / `maxChain` as to `encodeCSource`.
 - `format` accepts `u8g2`, `gfx`, `vlw`, or `bff`. VLW/BFF headers embed the encoded binary unchanged as a C array for LovyanGFX `loadFont()`.
 - `language` selects `en`, `ja`, `zh-Hans`, or `zh-Hant` for operational comments in the generated header; it defaults to English.
 - Matches each output format's idiom: GFXfont as an Adafruit-style `.h`, u8g2 with an `U8g2font` wrapper, and VLW/BFF as `const uint8_t []`.
@@ -648,11 +651,12 @@ await generateFont({
   threshold: 128,          // threshold for 1bpp (0-255)
   weight, italic,          // passed to the FontFace descriptor
   fallbacks: [{ family }], // fill missing characters in order, drawn at the same em
-})  // -> { font, missing, filled }
+})  // -> { font, missing, blank, filled }
 ```
 
 - The implementation registers the font via `FontFace`, draws glyphs one character at a time on an `OffscreenCanvas` 2D context, and harvests the alpha channel. **opentype.js and the like are not used** (design decision #2). The method is proven in LGFXScreenBuilder's `fontgen/rasterize.js`; that implementation is migrated and cleaned up here.
 - Whether the font actually carries a given glyph (tofu exclusion) is likewise determined by cross-checking the rasterization result against `measureText` (following fontgen's existing technique).
+- Presence is judged on coverage before the threshold. Compared after thresholding, a small `.` matches the fallback typeface and is wrongly reported as absent. A character the typeface has but the threshold left without a single pixel goes into `blank`, not `missing`; the font keeps an empty glyph for it and fallbacks do not fill it.
 - **Division of responsibility for fallback fill (decided)**: fallback fill at generation time (rasterizing missing characters at the primary typeface's `em` / threshold, aligning them on the baseline, and recomputing the line box from all glyphs) is a **library feature** (`fallbacks`; what was filled with what is reported in `filled`, and what remains absent in `missing`). **Every typeface is drawn at the same `em`, so the scales align by construction** (previously a measured value had to be threaded through). **Selecting and obtaining** the fill source is the **application's responsibility** (the Generator suggests FALLBACK_CHAIN and never fills on its own). Fallback fill between existing bitmap fonts is **not automated in the library** — it is a `coverage → subset → merge` recipe, and pixel-size compatibility is left to the user's judgment (documented in the usage guide).
 - Calling this outside a browser throws `CapabilityError('RASTERIZER_UNAVAILABLE')`. Node support will be considered later as a rasterizer-injection interface (§18).
 

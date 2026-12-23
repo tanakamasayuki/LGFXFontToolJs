@@ -158,7 +158,7 @@ u8g2 / GFXfont の `.h`、BDF、8bpp AA付きVLW、1〜4bpp BFFとしてダウ�
 ```js
 import { generateFont, resolveCharset, encodeCSource } from 'lgfx-font-tool';
 
-const { font, missing, filled } = await generateFont({
+const { font, missing, blank, filled } = await generateFont({
   source: ttfArrayBuffer,          // または URL。登録済み CSS ファミリ名なら family: '...'
   em: 24,                          // em サイズ（全角 1 文字の送り幅）
   bpp: 8,                          // 1: 二値 / 8: AA被覆値（VLW・BFF向け）
@@ -174,6 +174,7 @@ const { font, missing, filled } = await generateFont({
 });
 console.log('どの補完が何を埋めたか:', filled);
 console.log('どこにも無かった文字:', missing.map((cp) => String.fromCodePoint(cp)));
+console.log('しきい値で消えた文字:', blank.map((cp) => String.fromCodePoint(cp)));
 ```
 
 補完を別の呼び出しに分ける場合は、**同じ `em` を渡すだけ**で尺度が揃います。

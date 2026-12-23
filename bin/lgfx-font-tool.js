@@ -228,7 +228,8 @@ build — output
   --out <path>          .h/.hpp/.c/.cpp emit C source, anything else raw
   --name <ident>        C symbol name (default: from --out)
   --target ilp32|avr    cellfont: target ABI for candidate comparison
-  --max-chain <n>       cellfont: chain-length limit (default 2)
+  --max-chain <n>       cellfont: chain-length limit (default 2, or more
+                        when the set is too large for that)
   --no-wrapper          u8g2: emit the data array only, without the
                         lgfx::U8g2font object, for use with upstream u8g2
   --pin-version         record this tool's version in the rebuild command, so
@@ -412,7 +413,7 @@ async function cmdBuild(v) {
     if (!isC) fail('cellfont has no raw form; --out must be a C source file', 3);
     const packed = packCellFont(font, {
       abi: v.target === 'avr' ? 'avr' : 'ilp32',
-      maxChain: num(v['max-chain'], '--max-chain') ?? 2,
+      maxChain: num(v['max-chain'], '--max-chain'),
     });
     form = `${packed.candidate}, ${packed.chain.length} font(s)`;
     output = Buffer.from(
@@ -421,7 +422,7 @@ async function cmdBuild(v) {
         symbolName: name,
         attribution,
         abi: v.target === 'avr' ? 'avr' : 'ilp32',
-        maxChain: num(v['max-chain'], '--max-chain') ?? 2,
+        maxChain: num(v['max-chain'], '--max-chain'),
       }),
       'utf8',
     );

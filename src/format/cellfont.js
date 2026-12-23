@@ -280,6 +280,68 @@ function packGroup(group, yAdvance, header) {
   return cell;
 }
 
+/** @param {CellFontLayout} f */
+const fits = (f) => f.count <= 65535 && (f.glyphs === null || f.bitmap.length <= 65535);
+
+/**
+ * Bitmap bytes of a set as one trimmed, variable-pitch font. Adding a glyph
+ * never makes this smaller, which is what lets splitBySize binary-search it.
+ * @param {Glyph[]} glyphs
+ */
+function trimmedBytes(glyphs) {
+  const box = bounds(glyphs);
+  if (!box) return 0;
+  let total = 0;
+  for (const g of glyphs) {
+    if (hasInk(g)) total += ceilDiv((g.xOffset - box.L + g.bitmap.width) * (box.B - box.T), 8);
+  }
+  return total;
+}
+
+/**
+ * Splits a set too large for one font into code point ranges that each fit
+ * (spec §10.2). Takes the longest prefix whose trimmed bitmap fits, until the
+ * rest fits as it stands. Returns null when even one glyph is too large.
+ * @param {Glyph[]} glyphs
+ * @param {number} yAdvance
+ * @param {number} header
+ */
+function splitBySize(glyphs, yAdvance, header) {
+  let rest = [...glyphs].sort((a, b) => a.codepoint - b.codepoint);
+  /** @type {Glyph[][]} */
+  const groups = [];
+  while (rest.length > 0) {
+    // Fixed pitch has no offset limit, so the rest may fit where a trimmed prefix would not.
+    if (fits(packGroup(rest, yAdvance, header))) {
+      groups.push(rest);
+      break;
+    }
+    let lo = 0;
+    let hi = Math.min(rest.length, 65535);
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (trimmedBytes(rest.slice(0, mid)) <= 65535) lo = mid;
+      else hi = mid - 1;
+    }
+    if (lo === 0) return null;
+    groups.push(rest.slice(0, lo));
+    rest = rest.slice(lo);
+  }
+  return groups;
+}
+
+/**
+ * Moves the font reaching highest above the baseline to the head of the chain
+ * (spec §8): a renderer places the first line from the head's yOffset alone.
+ * The others keep their order, and ties keep the earlier font.
+ * @param {CellFontLayout[]} chain
+ */
+function tallestFirst(chain) {
+  const top = Math.min(...chain.map((f) => f.yOffset));
+  const at = chain.findIndex((f) => f.yOffset === top);
+  return [chain[at], ...chain.slice(0, at), ...chain.slice(at + 1)];
+}
+
 /**
  * Packs a font into a CellFont chain (spec §10.1-§10.4).
  *
@@ -290,6 +352,14 @@ function packGroup(group, yAdvance, header) {
  * `maxChain` is a generator policy, not a format constraint: the decoder walks
  * `next` to the end whatever its length. It trades data size against the number
  * of font lookups per character, so it is part of the canonical input (§10.4).
+ *
+ * When nothing fits and `maxChain` was left out, the set is split by size into
+ * as many fonts as it takes. An explicit `maxChain` is a hard limit instead: a
+ * renderer built without chaining would silently lose the later fonts.
+ *
+ * `chain[0]` is the font a sketch refers to. Its `yAdvance` is the line advance
+ * and its `yOffset` is the smallest in the chain, so -yOffset is the ascent of
+ * the whole font.
  *
  * @param {Font} font
  * @param {{abi?: 'ilp32'|'avr', maxChain?: number}} [opts]
@@ -325,17 +395,21 @@ export function packCellFont(font, opts = {}) {
     }
   }
 
-  const candidates = groupings.map(({ id, groups }) => {
-    const chain = groups.map((g) => packGroup(g, yAdvance, header));
+  /** @param {{id: string, groups: Glyph[][]}} grouping */
+  const build = ({ id, groups }) => {
+    const chain = tallestFirst(groups.map((g) => packGroup(g, yAdvance, header)));
     return { id, chain, bytes: chain.reduce((s, c) => s + c.bytes, 0) };
-  });
+  };
 
-  const representable = candidates.filter((c) =>
-    c.chain.every((f) => f.count <= 65535 && (f.glyphs === null || f.bitmap.length <= 65535)),
-  );
+  const representable = groupings.map(build).filter((c) => c.chain.every(fits));
+  if (representable.length === 0 && opts.maxChain === undefined) {
+    const groups = splitBySize(glyphs, yAdvance, header);
+    if (groups) representable.push(build({ id: 'size-split', groups }));
+  }
   if (representable.length === 0) {
     throw new EncodeConstraintError(
-      'CellFont: no candidate fits (variable-pitch bitmap over 65,535 bytes, or over 65,535 glyphs)',
+      'CellFont: no candidate fits (variable-pitch bitmap over 65,535 bytes, or over 65,535 glyphs)' +
+        (opts.maxChain === undefined ? '' : `; leave maxChain (${maxChain}) out to split it into a longer chain`),
       [{ level: 'error', code: 'CELLFONT_TOO_LARGE' }],
     );
   }

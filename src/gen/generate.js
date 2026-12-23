@@ -41,7 +41,7 @@ export function toModelGlyph(g) {
  * @param {{em: number, style?: {weight?: number, italic?: boolean}, bpp?: 1|8, threshold?: number,
  *          familyName?: string, onProgress?: (p: {done: number, total: number}) => void}} opts
  *   - generateFont opts, sharing em / style / threshold / familyName / onProgress
- * @returns {Promise<{font: Font, missing: number[]}>}
+ * @returns {Promise<{font: Font, missing: number[], blank: number[]}>}
  */
 async function generateOne(src, codepoints, opts) {
   if (src.source === undefined && !src.family) {
@@ -50,7 +50,7 @@ async function generateOne(src, codepoints, opts) {
   const own = src.source !== undefined ? await loadTtf(src.source) : null;
   const family = own ? own.family : /** @type {string} */ (src.family);
   try {
-    const { glyphs, missing, box } = await rasterizeSet({
+    const { glyphs, missing, blank, box } = await rasterizeSet({
       family,
       em: opts.em,
       codepoints,
@@ -90,7 +90,7 @@ async function generateOne(src, codepoints, opts) {
         },
       },
     });
-    return { font, missing };
+    return { font, missing, blank };
   } finally {
     if (own) unloadTtf(own.face);
   }
@@ -157,8 +157,10 @@ function mergeGenerated(base, overlay) {
  * @param {Array<{source?: ArrayBuffer | string, family?: string}>} [opts.fallbacks]
  *   - sources tried in order for characters missing from the primary source
  * @param {(p: {done: number, total: number}) => void} [opts.onProgress]
- * @returns {Promise<{font: Font, missing: number[], filled: {index: number, codepoints: number[]}[]}>}
+ * @returns {Promise<{font: Font, missing: number[], blank: number[], filled: {index: number, codepoints: number[]}[]}>}
  *   font: generated neutral model / missing: absent from every source /
+ *   blank: present in a typeface but left without a pixel by `threshold`; the font holds an
+ *   empty glyph for each, and fallbacks do not replace them /
  *   filled: count filled by each fallback index
  */
 export async function generateFont(opts) {
@@ -172,6 +174,7 @@ export async function generateFont(opts) {
 
   const primary = await generateOne(opts, codepoints, opts);
   let { font, missing } = primary;
+  const blank = [...primary.blank];
 
   /** @type {{index: number, codepoints: number[]}[]} */
   const filled = [];
@@ -183,7 +186,8 @@ export async function generateFont(opts) {
       font = mergeGenerated(font, r.font);
       filled.push({ index: i, codepoints: [...r.font.glyphs.keys()].sort((a, b) => a - b) });
     }
+    blank.push(...r.blank);
     missing = r.missing;
   }
-  return { font, missing, filled };
+  return { font, missing, blank: blank.sort((a, b) => a - b), filled };
 }

@@ -412,7 +412,7 @@ function emitRuntimeHeader(font, ident, attribution, format, encodeOpts, languag
  * @param {string} ident
  * @param {Attribution | undefined} attribution
  * @param {CSourceLanguage | undefined} language
- * @param {{abi?: 'ilp32'|'avr', maxChain?: number}} opts
+ * @param {{abi?: 'ilp32'|'avr', maxChain?: number, pragmaOnce?: boolean}} opts
  */
 function emitCellFontHeader(font, ident, attribution, language, opts) {
   const packed = packCellFont(font, opts);
@@ -433,7 +433,7 @@ function emitCellFontHeader(font, ident, attribution, language, opts) {
     }),
   );
   s += '\n';
-  s += '#pragma once\n';
+  if (opts.pragmaOnce !== false) s += '#pragma once\n';
   s += '#include <stdint.h>\n\n';
   s += `// ${comments.cellfontNote}\n\n`;
   // Two guards, not one: forgetting the renderer header is a different mistake
@@ -502,7 +502,10 @@ function emitCellFontHeader(font, ident, attribution, language, opts) {
  * @param {object} opts
  * @param {'u8g2' | 'gfx' | 'vlw' | 'bff' | 'cellfont'} opts.format
  * @param {'ilp32'|'avr'} [opts.abi] - cellfont: target ABI for candidate comparison
- * @param {number} [opts.maxChain] - cellfont: chain-length limit (default 2)
+ * @param {number} [opts.maxChain] - cellfont: chain-length limit. Left out, 2, except that a
+ *   set too large for that is split into as many fonts as it needs
+ * @param {boolean} [opts.pragmaOnce] - cellfont: emit `#pragma once` (default true). Pass false
+ *   when embedding the result in another file
  * @param {string} opts.symbolName - C identifier for the font object/data
  * @param {Attribution} [opts.attribution]
  * @param {boolean} [opts.dropInvalid] - drop invalid glyphs instead of failing (default false)
@@ -526,6 +529,7 @@ export function encodeCSource(font, opts) {
       return emitCellFontHeader(font, ident, opts.attribution, opts.language, {
         abi: opts.abi,
         maxChain: opts.maxChain,
+        pragmaOnce: opts.pragmaOnce,
       });
     default:
       throw new FormatError('UNKNOWN_FORMAT', `no C source emitter for ${opts.format}`, {

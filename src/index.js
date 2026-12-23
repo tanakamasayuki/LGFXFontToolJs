@@ -43,6 +43,7 @@ export {
   licenseNotice,
   summarizeRanges,
 } from './format/csource.js';
+export { packCellFont } from './format/cellfont.js';
 export { decodeGlcd } from './format/glcd.js';
 export { decodeFixedBmp } from './format/fixedbmp.js';
 export { decodeBmpFont } from './format/bmpfont.js';

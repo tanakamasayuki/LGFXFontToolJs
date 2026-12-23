@@ -163,3 +163,53 @@ test('連鎖は末尾から先に定義される（C は前方参照できない
   assert.ok(src.indexOf('CellFont F_2 ') < src.indexOf('CellFont F '), 'F_2 が先');
   assert.match(src, /&F_2/);
 });
+
+/** 背の低い記号 2 字（固定ピッチ）と、背の高い数字 10 字。 */
+function punctuationFirstFont() {
+  const gs = [glyph(0x2d, 8, 2, { yOffset: -10, xAdvance: 8 }), glyph(0x2e, 8, 2, { xAdvance: 8 })];
+  for (let i = 0; i < 10; i++) gs.push(glyph(0x30 + i, 20, 29, { xAdvance: 22 }));
+  return fontOf(gs);
+}
+
+test('連鎖の先頭は、ベースラインから上が最も高いフォント', () => {
+  const { chain } = packCellFont(punctuationFirstFont());
+  assert.equal(chain.length, 2);
+  assert.equal(chain[0].first, 0x30);
+  assert.equal(chain[0].yOffset, Math.min(...chain.map((c) => c.yOffset)));
+});
+
+/** 可変ピッチで 64 KB を超える集合。先頭側ほど背が低い。 */
+function hugeFont() {
+  const gs = [];
+  for (let i = 0; i < 2400; i++) {
+    const h = i < 1200 ? 20 : 24;
+    gs.push(glyph(0x4e00 + i * 2, 12 + (i % 9), h, { xAdvance: 24 }));
+  }
+  return fontOf(gs);
+}
+
+test('1 本に収まらない集合はサイズで分割する', () => {
+  const font = hugeFont();
+  const packed = packCellFont(font);
+  assert.equal(packed.candidate, 'size-split');
+  assert.ok(packed.chain.length > 1);
+  for (const c of packed.chain) assert.ok(c.glyphs === null || c.bitmap.length <= 65535);
+  const cps = packed.chain.flatMap(codepointsOf).sort((a, b) => a - b);
+  assert.deepEqual(cps, [...font.glyphs.keys()].sort((a, b) => a - b));
+  assert.equal(packed.chain[0].yOffset, -24);
+  assert.equal(packed.bytes, packed.chain.reduce((s, c) => s + c.bytes, 0));
+});
+
+test('maxChain を明示したときは分割せずエラーにする', () => {
+  for (const maxChain of [1, 2]) {
+    assert.throws(() => packCellFont(hugeFont(), { maxChain }), /no candidate fits/);
+  }
+});
+
+test('pragmaOnce: false は #pragma once だけを省く', () => {
+  const font = fontOf([glyph(0x41, 4, 8)]);
+  const opts = /** @type {const} */ ({ format: 'cellfont', symbolName: 'f' });
+  const on = encodeCSource(font, opts);
+  assert.match(on, /#pragma once\n/);
+  assert.equal(encodeCSource(font, { ...opts, pragmaOnce: false }), on.replace('#pragma once\n', ''));
+});

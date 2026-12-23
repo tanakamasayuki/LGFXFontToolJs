@@ -287,6 +287,11 @@ with different widths also differ in ink height). However, **`yAdvance` must be 
 across the whole chain**, otherwise line layout breaks. The first font's `yAdvance` is
 authoritative.
 
+**The first font's `yOffset` must be the smallest in the chain** (it reaches highest above the
+baseline). A renderer may turn a line top into a baseline from the first font's `-yOffset`
+alone. With a first font holding only `-` and `.`, digits in a later font would stick out
+above the line.
+
 Why chaining is needed: §10.2 and §11. **`next` lives in the structure rather than in the
 renderer's API (an array of fonts) because chaining is the mechanism that delivers goal 2
 of §1.** Put it in the API and a generated header would demand a different wiring from
@@ -387,7 +392,8 @@ and then considering chaining gives 1,620 B; making the grouping the candidate a
 per group gives **1,473 B**.
 
 **No other partitioning is searched.** Arbitrary set partitions and optimization beyond two
-stages are out of scope for v1.
+stages are out of scope for v1. The one exception is the split by size (§10.2), used when no
+candidate is representable.
 
 ### Chain length is a generator policy
 
@@ -412,6 +418,21 @@ Measured (190 Japanese characters, limit 2 versus unlimited):
 **Six to ten percent of data buys four to six times the lookups.** At 8-12px — the sizes that
 actually fit the target devices — a limit of 2 gives up nothing, so 2 is the default.
 Users who want the smallest data can raise it.
+
+**When no candidate fits the limits of §14 and `maxChain` was not given, split by size.**
+The default of 2 does not bound this split.
+
+```text
+Sort by code point and repeat until nothing is left
+  1. If everything left is representable as one font, make it the last font
+  2. Otherwise, make a font of the longest prefix whose trimmed-candidate bitmap
+     is at most 65,535 bytes
+```
+
+An **explicit** `maxChain` is a hard limit, and a set that does not fit is an error. This keeps
+a renderer built without chaining from silently losing the later glyphs.
+Measured (Noto Sans JP, 2,493 characters): em 16 takes 2 fonts and 101,657 B, em 20 takes
+2 fonts and 139,471 B.
 
 | 95 ASCII glyphs at 4x8 | Trimmed candidate | Cell candidate |
 | --- | --- | --- |
@@ -492,7 +513,7 @@ generator's job, not part of the input.
 | **The pre-normalization glyph set** | Each glyph carries a code point, pixels, ink width and height, `xAdvance`, `xOffset`, and `yOffset` |
 | **The font-wide `yAdvance`** | It cannot be derived from the glyphs, so it is part of the input |
 | **The target ABI's `sizeof(CellFont)`** | Used for candidate comparison (below). Defaults to 28, the ILP32 value |
-| **`maxChain`** | The chain-length limit (§10.2). Default 2. Changing it changes which candidate wins |
+| **`maxChain`** | The chain-length limit (§10.2). Default 2. Changing it changes which candidate wins. **Leaving it out and passing 2 are different inputs** (only the former splits by size) |
 
 **The target ABI is an input because it actually changes which candidate wins.**
 A chained candidate adds one header per font, so a different `H` reorders the results.
@@ -519,7 +540,7 @@ Without these rules, one input admits several conforming outputs.
 | Variable-pitch `offset` | **The length of the bitmap array immediately before that glyph is emitted** (the running total of preceding glyphs) |
 | `offset` of a `width == 0` glyph | Same rule; it equals the following glyph's `offset` **when one exists** (for the last glyph, the total byte count) |
 | Spare bits in a glyph's final byte | **0** (§5) |
-| Order of chained width classes | Ascending by each class's **smallest code point** |
+| Order of the chain | **The font with the smallest `yOffset` comes first** (§8). The rest, and ties, ascend by each group's **smallest code point** |
 
 **Ranking the candidates**
 
@@ -633,7 +654,8 @@ static const CellFont  Name          CELLFONT_PROGMEM = { /* ... */ };
   separate mistakes, so say which one it is
 - **Apply the PROGMEM attribute to all four.** On Harvard architectures (AVR and similar),
   omitting it from even one produces garbage
-- **Always emit `#pragma once` (or an include guard)** so that including the header more
+- **Always emit `#pragma once` (or an include guard)** — except when emitting a fragment to be
+  embedded in another file — so that including the header more
   than once in a translation unit does not redefine anything
 - Record the chosen form (fixed/variable, contiguous/sparse, chained or not) and the size
   in a comment
@@ -779,13 +801,14 @@ Read these separately:
 | | Constraint |
 | --- | --- |
 | **Format** | Each glyph's start offset is at most 65,535 |
-| **v1 generator** | The **total** variable-pitch bitmap is limited to 65,535 bytes |
+| **v1 generator** | In each font, the **total** variable-pitch bitmap is limited to 65,535 bytes |
 
 The second is not a consequence of the format; it is **an additional v1 constraint that
 keeps validation simple and conservative.**
 
 **Both concern variable pitch only.** Fixed pitch computes the start as `n * bytesPerGlyph`,
-so it has no such limit. Measured (bitmap only, trimmed candidate):
+so it has no such limit. A set that overflows one font fits once split into a chain (§10.2).
+Measured (bitmap only, trimmed candidate, as one font):
 
 | Font | Glyphs | Bitmap |
 | --- | --- | --- |
@@ -815,6 +838,7 @@ Generators guarantee these; renderers may assume them.
 | `next` | The chain **must not contain a cycle**. Character sets do not overlap |
 | `height` | `height >= 1` |
 | `yAdvance` | `yAdvance >= 1` (identical across the chain, §8) |
+| `yOffset` | The first font's value is the smallest in the chain (§8) |
 | `xAdvance` | May be 0 |
 | `bytesPerGlyph` | Equals `ceil(width * height / 8)` for fixed pitch, and is at most 255 |
 
@@ -861,23 +885,25 @@ break renderers.
 **A generator must:**
 
 - Follow the encoder rules in §10
-- **Fail with an error when a variable-pitch bitmap would exceed 65,535 bytes.**
+- **Never emit a font whose variable-pitch bitmap exceeds 65,535 bytes.** Fail with an error
+  when the split by size (§10.2) does not help or an explicit `maxChain` rules it out.
   It must never silently discard the high bits
 - Fail with an error when a code point exceeds U+FFFF
 - Verify that `codes` is strictly ascending with no duplicates
 - Set unused fields to 0 (§3)
-- When emitting a chain, guarantee that the character sets do not overlap and that
-  `yAdvance` is identical across it
+- When emitting a chain, guarantee that the character sets do not overlap, that
+  `yAdvance` is identical across it, and that the first font's `yOffset` is the smallest
 - Verify every invariant in §15.1, in particular that the chain has no cycle
 - **Verify after normalization that every field of §14 is within range, and fail otherwise.**
   Depending on the input's left edge and vertical extent, a normalized `width` / `height` can
   exceed 255, or `xOffset` / `yOffset` can fall outside `int8_t`
 - Fail on duplicate code points
 - **`count` is counted per emitted `CellFont`.** If any font in a candidate would exceed
-  `count > 65535`, **discard that candidate as unrepresentable** (§10.1). Fail only when no
-  candidate is representable. Since `codes` is `uint16_t` the input holds at most 65,536
-  code points (the whole BMP), and **only an input that lands entirely in one width class
-  is unrepresentable**
+  `count > 65535`, **discard that candidate as unrepresentable** (§10.1). When no
+  candidate is representable, go on to the split by size (§10.2), and fail only if that is
+  impossible too. Since `codes` is `uint16_t` the input holds at most 65,536
+  code points (the whole BMP), and only an input that lands entirely in one width class
+  runs into this
 - Confirm `ceil(width * height / 8) <= 255` before choosing fixed pitch (§10.3)
 - Follow the tie-breaking rules of §10.4 so one input always yields one byte sequence
 - Emit headers following the version guard and `#pragma once` of §12.2 and the naming rules

@@ -451,8 +451,11 @@ decodeCSource(text)  // -> Array<{name, format, font}>  1 ファイル複数フ�
 
 ```js
 encodeCSource(font, { format, symbolName, language })  // -> string
+packCellFont(font, { abi, maxChain })                  // -> { chain, bytes, candidate, candidates }
 ```
 
+- `cellfont` は加えて `abi` / `maxChain` / `pragmaOnce` を取る。`pragmaOnce: false` は、結果を別のファイルに埋め込むために `#pragma once` を出さない。
+- `packCellFont` は `cellfont` が出力する中身を返す。`bytes` は総データ量、`chain[0]` はスケッチが参照する先頭フォントで、`yAdvance` が行送り、`-yOffset` がフォント全体のアセント。`encodeCSource` と同じ `abi` / `maxChain` を渡すこと。
 - `format` は `u8g2` / `gfx` / `vlw` / `bff`。VLW/BFFはエンコード済みバイナリを変更せずC配列へ埋め込み、LovyanGFXの`loadFont()`で読み込める`.h`を出力する。
 - `language` は生成ヘッダの操作説明コメントを `en` / `ja` / `zh-Hans` / `zh-Hant` から選ぶ。省略時は英語。
 - 出力形式ごとのイディオムに合わせる: GFXfont は Adafruit 流の `.h`、u8g2 は `U8g2font`ラッパ、VLW/BFFは`const uint8_t []`。
@@ -648,11 +651,12 @@ await generateFont({
   threshold: 128,          // 1bpp 時の閾値（0-255）
   weight, italic,          // FontFace descriptor に渡す
   fallbacks: [{ family }], // 主ソースに無い文字をこの順で補完（同じ em で描く）
-})  // -> { font, missing, filled }
+})  // -> { font, missing, blank, filled }
 ```
 
 - 実装は `FontFace` でフォントを登録し、`OffscreenCanvas` の 2D コンテキストでグリフを 1 文字ずつ描画してアルファチャネルを回収する。**opentype.js 等は使わない**（設計判断 #2）。LGFXScreenBuilder の `fontgen/rasterize.js` で実証済みの方式であり、その実装を移管・整理する。
 - フォントが当該グリフを持つかの判定（tofu 除外）もラスタライズ結果と `measureText` の突き合わせで行う（fontgen の既存手法を踏襲）。
+- 有無の判定は、しきい値を通す前の被覆値で行う。2 値化した後の形で比べると、小さいサイズの `.` が代替書体と一致して「無い」と誤判定される。書体には有るが、しきい値で 1 画素も残らなかった文字は `missing` ではなく `blank` に入り、フォントには空のグリフとして残る（補完の対象にしない）。
 - **補完の役割分担（決定済み）**: 生成時の補完（不足文字を別ソースで主書体と同じ `em` / 閾値のままラスタライズし、ベースライン整列で重ねて全グリフから行ボックスを再計算）は**ライブラリ機能**（`fallbacks`。何で何を埋めたかは `filled`、なお無いものは `missing`）。**すべての書体を同じ `em` で描くので、尺度は構造的に揃う**（以前は測定値を引き継ぐ必要があった）。どのソースで埋めるかの**選定と入手はアプリ責務**（Generator は FALLBACK_CHAIN を提案し、勝手には埋めない）。既存ビットマップフォント同士の補完は**ライブラリでは自動化しない** — `coverage → subset → merge` のレシピとし、ピクセルサイズの適合は利用者が判断する（使い方ガイドに記載）。
 - ブラウザ以外で呼ぶと `CapabilityError('RASTERIZER_UNAVAILABLE')`。Node 対応はラスタライザ注入インタフェースとして将来検討する（§18）。
 
